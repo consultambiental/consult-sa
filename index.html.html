@@ -1,0 +1,1438 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Consult S.A. — Gestão de Projetos</title>
+
+<!-- =====================================================
+     CONSULT S.A. — SISTEMA DE GESTÃO DE PROJETOS
+     Versão: Firebase (Nuvem) + Tempo Real
+     
+     CONFIGURAÇÃO NECESSÁRIA:
+     Substitua o objeto firebaseConfig abaixo pelas
+     suas credenciais do Firebase Console.
+     Acesse: console.firebase.google.com
+     ===================================================== -->
+
+<!-- Firebase SDK -->
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+  import { getFirestore, collection, doc, addDoc, setDoc, deleteDoc, onSnapshot, getDocs, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+  // ╔══════════════════════════════════════════════════╗
+  // ║  COLE AQUI SUAS CREDENCIAIS DO FIREBASE         ║
+  // ║  Firebase Console → Configurações → Seu app     ║
+  // ╚══════════════════════════════════════════════════╝
+  const firebaseConfig = {
+    apiKey: "COLE_SUA_API_KEY_AQUI",
+    authDomain: "COLE_SEU_AUTH_DOMAIN_AQUI",
+    projectId: "COLE_SEU_PROJECT_ID_AQUI",
+    storageBucket: "COLE_SEU_STORAGE_BUCKET_AQUI",
+    messagingSenderId: "COLE_SEU_MESSAGING_SENDER_ID_AQUI",
+    appId: "COLE_SEU_APP_ID_AQUI"
+  };
+
+  // Inicializa Firebase
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+
+  // Exporta para o escopo global
+  window._db = db;
+  window._col = (name) => collection(db, name);
+  window._doc = (col, id) => doc(db, col, id);
+  window._addDoc = addDoc;
+  window._setDoc = setDoc;
+  window._deleteDoc = deleteDoc;
+  window._onSnapshot = onSnapshot;
+  window._getDocs = getDocs;
+  window._writeBatch = writeBatch;
+  window._firebaseReady = true;
+  window.dispatchEvent(new Event('firebase-ready'));
+</script>
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&family=Playfair+Display:wght@700&display=swap');
+:root{
+  --navy:#0f2347;--navy2:#152d58;--navy3:#1a3568;
+  --blue:#1EC1F6;--blue2:#0ea5d3;--blue3:rgba(30,193,246,0.15);
+  --gold:#C9A84C;--gold2:#F7CD3F;--gold3:rgba(201,168,76,0.2);
+  --gray:#989ca7;--white:#fff;--black:#000;
+  --bg:#08152b;--bg2:#0d1e38;--bg3:#111f3a;
+  --card:#0e2040;--card2:#132848;--card3:#172f55;
+  --border:rgba(30,193,246,0.12);--border2:rgba(201,168,76,0.25);
+  --text:#c8daf0;--text2:#7a9cbf;--text3:#4a6a8f;
+  --green:#22c55e;--red:#ef4444;--orange:#f97316;--yellow:#eab308;--purple:#a78bfa;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;font-family:"DM Sans",sans-serif;background:var(--bg);color:var(--text);overflow:hidden}
+
+/* LOGIN */
+#login-screen{
+  position:fixed;inset:0;z-index:9999;
+  background:linear-gradient(135deg,#08152b 0%,#0d1e38 50%,#061020 100%);
+  display:flex;align-items:center;justify-content:center;
+}
+.login-box{
+  background:var(--card);border:1px solid var(--border2);border-radius:24px;
+  padding:48px 44px;width:360px;max-width:94vw;text-align:center;
+  box-shadow:0 32px 80px rgba(0,0,0,0.6);
+}
+.login-logo{font-size:44px;margin-bottom:16px}
+.login-brand{font-family:"Playfair Display",serif;font-size:28px;color:var(--blue);letter-spacing:1px;margin-bottom:4px}
+.login-sub{font-size:11px;color:var(--gold);letter-spacing:2px;text-transform:uppercase;margin-bottom:32px}
+.login-label{font-size:11px;color:var(--text2);text-align:left;margin-bottom:6px;font-weight:600;letter-spacing:.5px}
+.login-input{
+  width:100%;padding:12px 16px;background:var(--bg);border:1px solid var(--border);
+  border-radius:8px;color:var(--white);font-family:"DM Sans",sans-serif;font-size:14px;
+  outline:none;margin-bottom:14px;transition:border-color .2s;
+}
+.login-input:focus{border-color:var(--blue)}
+.login-btn{
+  width:100%;padding:13px;background:linear-gradient(135deg,var(--blue),var(--blue2));
+  color:#000;font-weight:700;font-size:14px;border:none;border-radius:8px;
+  cursor:pointer;transition:all .2s;font-family:"DM Sans",sans-serif;letter-spacing:.5px;
+}
+.login-btn:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(30,193,246,.4)}
+.login-btn:disabled{opacity:.6;cursor:not-allowed;transform:none}
+.login-err{color:var(--red);font-size:12px;margin-top:8px;display:none}
+.login-footer{margin-top:20px;font-size:11px;color:var(--text3);line-height:1.6}
+
+/* SYNC STATUS */
+.sync-dot{
+  width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:5px;
+  background:var(--gray);transition:background .3s;
+}
+.sync-dot.synced{background:var(--green);box-shadow:0 0 6px var(--green)}
+.sync-dot.syncing{background:var(--yellow);animation:blink .8s infinite}
+.sync-dot.error{background:var(--red)}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+.sync-label{font-size:11px;color:var(--text3)}
+
+/* TOPBAR */
+#app{display:none;height:100vh;flex-direction:column}
+#app.visible{display:flex}
+.topbar{
+  height:56px;background:var(--bg2);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;padding:0 20px;gap:14px;flex-shrink:0;
+}
+.topbar-logo{font-family:"Playfair Display",serif;font-size:17px;color:var(--blue);white-space:nowrap;display:flex;align-items:center;gap:8px}
+.topbar-sep{color:var(--text3);font-size:16px}
+.topbar-view{font-size:13px;font-weight:600;color:var(--text);white-space:nowrap}
+.topbar-right{display:flex;align-items:center;gap:10px;margin-left:auto}
+.search-wrap{
+  flex:1;max-width:360px;display:flex;align-items:center;gap:8px;
+  background:var(--card);border:1px solid var(--border);border-radius:8px;padding:0 14px;height:36px;
+}
+.search-wrap input{background:none;border:none;outline:none;color:var(--text);font-family:"DM Sans",sans-serif;font-size:13px;flex:1;min-width:0}
+.search-wrap input::placeholder{color:var(--text3)}
+
+/* LAYOUT */
+.app-body{display:flex;flex:1;overflow:hidden}
+.sidebar{
+  width:216px;flex-shrink:0;background:var(--bg2);border-right:1px solid var(--border);
+  display:flex;flex-direction:column;overflow-y:auto;
+}
+.sidebar-section{font-size:10px;color:var(--text3);font-weight:700;letter-spacing:1.5px;text-transform:uppercase;padding:16px 16px 6px}
+.nav-item{
+  display:flex;align-items:center;gap:9px;padding:9px 16px;cursor:pointer;
+  font-size:13px;font-weight:500;color:var(--text2);transition:all .15s;
+  border-left:3px solid transparent;user-select:none;
+}
+.nav-item:hover{background:var(--blue3);color:var(--text)}
+.nav-item.active{background:rgba(30,193,246,.1);color:var(--blue);border-left-color:var(--blue)}
+.nav-item .ni{font-size:14px;width:18px;text-align:center}
+.nav-badge{
+  margin-left:auto;background:var(--blue);color:#000;
+  font-size:10px;font-weight:700;border-radius:10px;padding:1px 7px;min-width:20px;text-align:center;
+}
+.nav-badge.red{background:var(--red);color:#fff}
+.nav-badge.gold{background:var(--gold);color:#000}
+.nav-badge.green{background:var(--green);color:#000}
+.nav-badge.purple{background:var(--purple);color:#fff}
+.sidebar-footer{margin-top:auto;padding:14px 16px;border-top:1px solid var(--border);font-size:11px;color:var(--text3);line-height:1.8}
+
+/* CONTENT */
+.content{flex:1;overflow-y:auto;padding:20px}
+.view-panel{display:none}
+.view-panel.active{display:block}
+
+/* STATS */
+.stats-row{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:20px}
+.stat-card{
+  background:var(--card);border:1px solid var(--border);border-radius:12px;
+  padding:14px;position:relative;overflow:hidden;
+}
+.stat-card::after{content:"";position:absolute;bottom:0;left:0;right:0;height:2px}
+.sc-blue::after{background:var(--blue)}.sc-gold::after{background:var(--gold)}
+.sc-green::after{background:var(--green)}.sc-red::after{background:var(--red)}
+.sc-orange::after{background:var(--orange)}.sc-purple::after{background:var(--purple)}
+.stat-num{font-family:"Playfair Display",serif;font-size:30px;color:var(--white);line-height:1;margin-bottom:4px}
+.stat-lbl{font-size:10.5px;color:var(--text2);font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+
+/* CARD */
+.c-card{background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-bottom:16px}
+.c-card-header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 18px;border-bottom:1px solid var(--border);background:rgba(0,0,0,.15);
+}
+.c-card-title{font-size:14px;font-weight:700;color:var(--white)}
+.c-card-body{padding:16px 18px}
+
+/* FILTER BAR */
+.filter-bar{display:flex;align-items:center;gap:6px;padding:10px 18px;border-bottom:1px solid var(--border);background:rgba(0,0,0,.1);flex-wrap:wrap}
+.fb{
+  padding:4px 12px;border-radius:20px;cursor:pointer;font-size:12px;font-weight:500;
+  border:1px solid var(--border);background:transparent;color:var(--text2);
+  transition:all .15s;font-family:"DM Sans",sans-serif;
+}
+.fb:hover,.fb.on{background:var(--blue);border-color:var(--blue);color:#000}
+.fb.on-gold{background:var(--gold);border-color:var(--gold);color:#000}
+.fb.on-red{background:var(--red);border-color:var(--red);color:#fff}
+
+/* TABLE */
+.tbl-wrap{overflow-x:auto;max-height:calc(100vh - 340px)}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+thead th{
+  padding:9px 14px;text-align:left;font-size:10px;font-weight:700;
+  text-transform:uppercase;letter-spacing:.8px;color:var(--text3);
+  background:rgba(0,0,0,.25);position:sticky;top:0;z-index:2;white-space:nowrap;cursor:pointer;
+}
+thead th:hover{color:var(--blue)}
+tbody tr{border-bottom:1px solid rgba(30,193,246,.05);transition:background .1s;cursor:pointer}
+tbody tr:hover{background:rgba(30,193,246,.06)}
+tbody td{padding:9px 14px;vertical-align:middle}
+.td-id{font-family:"DM Mono",monospace;color:var(--blue);font-size:11px;white-space:nowrap}
+.td-cli{font-weight:600;color:var(--white);max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.td-imovel{color:var(--text2);font-size:12px;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.td-serv{color:var(--text);font-size:12px;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* BADGES */
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:20px;font-size:11px;font-weight:600;white-space:nowrap}
+.b-dot{width:5px;height:5px;border-radius:50%}
+.b-andamento{background:rgba(30,193,246,.15);color:var(--blue)}.b-andamento .b-dot{background:var(--blue)}
+.b-concluido{background:rgba(34,197,94,.15);color:var(--green)}.b-concluido .b-dot{background:var(--green)}
+.b-naoiniciado{background:rgba(152,156,167,.12);color:var(--gray)}.b-naoiniciado .b-dot{background:var(--gray)}
+.b-protocolado{background:rgba(201,168,76,.15);color:var(--gold)}.b-protocolado .b-dot{background:var(--gold)}
+.b-monitoramento{background:rgba(167,139,250,.15);color:var(--purple)}.b-monitoramento .b-dot{background:var(--purple)}
+.b-notificado{background:rgba(239,68,68,.15);color:var(--red)}.b-notificado .b-dot{background:var(--red)}
+.b-aguardando{background:rgba(249,115,22,.15);color:var(--orange)}.b-aguardando .b-dot{background:var(--orange)}
+.pri-alta{color:var(--red);font-weight:700;font-size:11px}
+.pri-media{color:var(--orange);font-weight:700;font-size:11px}
+.pri-baixa{color:var(--green);font-weight:700;font-size:11px}
+
+/* AVATAR */
+.av{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;font-size:10px;font-weight:700;color:#000;flex-shrink:0}
+.av-F{background:#1EC1F6}.av-J{background:var(--gold)}.av-M{background:var(--purple);color:#fff}
+.av-N{background:var(--green)}.av-G{background:var(--orange)}.av-X{background:var(--gray)}
+
+/* BUTTONS */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:7px 16px;border-radius:8px;cursor:pointer;font-family:"DM Sans",sans-serif;font-size:12.5px;font-weight:600;border:none;transition:all .15s;white-space:nowrap}
+.btn-primary{background:linear-gradient(135deg,var(--blue),var(--blue2));color:#000}
+.btn-primary:hover{transform:translateY(-1px);box-shadow:0 4px 16px rgba(30,193,246,.35)}
+.btn-primary:disabled{opacity:.5;cursor:not-allowed;transform:none}
+.btn-gold{background:linear-gradient(135deg,var(--gold),var(--gold2));color:#000}
+.btn-ghost{background:transparent;color:var(--text2);border:1px solid var(--border)}
+.btn-ghost:hover{color:var(--text);border-color:var(--blue)}
+.btn-danger{background:rgba(239,68,68,.1);color:var(--red);border:1px solid rgba(239,68,68,.25)}
+.btn-danger:hover{background:rgba(239,68,68,.2)}
+.btn-sm{padding:5px 12px;font-size:11.5px}
+
+/* KANBAN */
+.kanban-board{display:flex;gap:14px;overflow-x:auto;padding-bottom:12px;align-items:flex-start}
+.kanban-col{min-width:228px;flex-shrink:0;background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.kanban-col-hd{padding:12px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.kanban-col-title{font-size:12px;font-weight:700}
+.k-count{background:rgba(255,255,255,.1);border-radius:12px;padding:2px 8px;font-size:11px;font-weight:600;color:var(--text2)}
+.kanban-items{padding:10px;display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 240px);overflow-y:auto}
+.k-card{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px 12px;cursor:pointer;transition:all .15s}
+.k-card:hover{border-color:var(--blue);transform:translateY(-1px)}
+.k-card-id{font-family:"DM Mono",monospace;font-size:10px;color:var(--blue);margin-bottom:4px}
+.k-card-cli{font-weight:700;color:var(--white);font-size:12.5px;margin-bottom:2px}
+.k-card-serv{font-size:11px;color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:7px}
+.k-card-foot{display:flex;align-items:center;justify-content:space-between}
+.k-prazo{font-size:10.5px;color:var(--text3)}
+.k-prazo.urgent{color:var(--red);font-weight:700}
+
+/* DASHBOARD */
+.dash-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.dash-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px}
+.dash-card-title{font-size:11px;color:var(--text2);font-weight:700;text-transform:uppercase;letter-spacing:.8px;margin-bottom:14px}
+.legend-item{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:12.5px}
+.leg-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.leg-num{margin-left:auto;font-weight:700;color:var(--white)}
+.leg-pct{font-size:11px;color:var(--text2)}
+.resp-bar-row{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.resp-bar-name{font-size:12.5px;width:64px;color:var(--text)}
+.resp-bar-track{flex:1;height:7px;background:var(--bg);border-radius:4px;overflow:hidden}
+.resp-bar-fill{height:100%;border-radius:4px;transition:width .6s}
+.resp-bar-num{font-size:12px;font-weight:700;color:var(--blue);width:26px;text-align:right}
+.type-row{display:flex;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.04);font-size:12px}
+.type-row:last-child{border-bottom:none}
+.type-row span{color:var(--text2)}.type-row strong{color:var(--blue)}
+
+/* PRAZOS */
+.prazo-row{
+  display:flex;align-items:center;gap:12px;
+  background:var(--card);border:1px solid var(--border);border-radius:8px;
+  padding:12px 16px;cursor:pointer;transition:all .15s;margin-bottom:8px;
+}
+.prazo-row:hover{border-color:var(--blue)}
+.prazo-row.urgent{border-left:3px solid var(--red);background:rgba(239,68,68,.04)}
+.prazo-row.warning{border-left:3px solid var(--orange)}
+.prazo-row.ok{border-left:3px solid var(--green)}
+.p-row-id{font-family:"DM Mono",monospace;font-size:11px;color:var(--blue);width:90px;flex-shrink:0}
+.p-row-info{flex:1;min-width:0}
+.p-row-cli{font-weight:700;color:var(--white);font-size:13px}
+.p-row-serv{font-size:11.5px;color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.p-days{font-size:13px;font-weight:700;white-space:nowrap;text-align:right}
+.p-days.red{color:var(--red)}.p-days.orange{color:var(--orange)}.p-days.green{color:var(--green)}
+
+/* TIMER */
+.timer-wrap{background:var(--card);border:1px solid var(--border2);border-radius:16px;overflow:hidden}
+.timer-head{
+  background:linear-gradient(135deg,rgba(201,168,76,.2),rgba(201,168,76,.05));
+  border-bottom:1px solid var(--border2);padding:14px 18px;
+  display:flex;align-items:center;justify-content:space-between;
+}
+.timer-title{font-size:14px;font-weight:700;color:var(--gold)}
+.timer-body{padding:16px 18px}
+.t-sel,.t-inp{
+  width:100%;padding:8px 12px;background:var(--bg);border:1px solid var(--border);
+  border-radius:8px;color:var(--text);font-family:"DM Sans",sans-serif;font-size:12.5px;
+  outline:none;margin-bottom:8px;
+}
+.t-inp::placeholder{color:var(--text3)}
+.timer-display{
+  text-align:center;background:var(--bg);border:1px solid var(--border2);
+  border-radius:12px;padding:18px;margin-bottom:12px;
+}
+.timer-clock{font-family:"DM Mono",monospace;font-size:44px;color:var(--gold);letter-spacing:4px;line-height:1}
+.timer-running .timer-clock{color:var(--green);animation:pulse-t 1s ease-in-out infinite}
+@keyframes pulse-t{0%,100%{opacity:1}50%{opacity:.6}}
+.timer-status{font-size:11px;color:var(--text3);margin-top:6px}
+.timer-proj-lbl{font-size:11px;color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:3px}
+.timer-controls{display:flex;gap:8px;justify-content:center;margin-bottom:12px}
+.tb{width:44px;height:44px;border-radius:50%;border:2px solid;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:15px;transition:all .15s;background:transparent}
+.tb-play{border-color:var(--green);color:var(--green)}.tb-play:hover{background:var(--green);color:#000}
+.tb-pause{border-color:var(--yellow);color:var(--yellow)}.tb-pause:hover{background:var(--yellow);color:#000}
+.tb-stop{border-color:var(--red);color:var(--red)}.tb-stop:hover{background:var(--red);color:#fff}
+.tl-item{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:11.5px;margin-bottom:6px}
+.tl-proj{color:var(--blue);font-weight:700;font-size:11px;margin-bottom:2px;display:flex;justify-content:space-between}
+.tl-stage{color:var(--text);margin-bottom:2px}
+.tl-meta{display:flex;justify-content:space-between;color:var(--text3);font-size:10.5px}
+.tl-dur{color:var(--gold);font-weight:700}
+
+/* DOCS */
+.doc-item{display:flex;align-items:center;gap:10px;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:8px 12px;font-size:12.5px;margin-bottom:6px}
+.doc-del{color:var(--red);cursor:pointer;padding:2px 6px;border-radius:4px}
+.doc-del:hover{background:rgba(239,68,68,.15)}
+.upload-zone{border:2px dashed var(--border2);border-radius:8px;padding:24px;text-align:center;cursor:pointer;transition:all .15s;color:var(--text2);font-size:13px;margin-top:8px}
+.upload-zone:hover{border-color:var(--blue);color:var(--blue);background:var(--blue3)}
+
+/* MODAL */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:500;display:none;align-items:center;justify-content:center;padding:16px}
+.overlay.open{display:flex}
+.modal{background:var(--bg2);border:1px solid var(--border);border-radius:16px;padding:28px;width:100%;max-width:640px;max-height:92vh;overflow-y:auto}
+.modal-title{font-family:"Playfair Display",serif;font-size:22px;color:var(--white);margin-bottom:20px}
+.modal-title span{color:var(--blue)}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.fg{display:flex;flex-direction:column;gap:5px}
+.fg.full{grid-column:1/-1}
+.fl{font-size:10.5px;color:var(--text2);font-weight:700;letter-spacing:.8px;text-transform:uppercase}
+.fi,.fs,.ft{padding:9px 12px;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:"DM Sans",sans-serif;font-size:13px;outline:none;transition:border-color .15s}
+.fi:focus,.fs:focus,.ft:focus{border-color:var(--blue)}
+.ft{resize:vertical;min-height:80px}
+.fs option{background:var(--bg2)}
+.modal-footer{display:flex;justify-content:flex-end;gap:10px;margin-top:22px;padding-top:18px;border-top:1px solid var(--border)}
+.det-section{margin-bottom:18px}
+.det-sec-title{font-size:10px;color:var(--gold);text-transform:uppercase;letter-spacing:1.5px;font-weight:700;margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid var(--border2)}
+.det-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.det-item label{font-size:10.5px;color:var(--text3);display:block;margin-bottom:2px}
+.det-item span{font-size:13px;color:var(--text);font-weight:500}
+.det-obs{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px;font-size:12.5px;color:var(--text);line-height:1.7}
+
+/* ALERT */
+.alert-banner{background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);border-radius:8px;padding:10px 14px;margin-bottom:14px;display:flex;align-items:center;gap:10px;font-size:12.5px}
+
+/* LOADING OVERLAY */
+#loading-screen{
+  position:fixed;inset:0;z-index:8888;background:var(--bg);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;
+}
+.loading-spinner{
+  width:40px;height:40px;border:3px solid var(--border);border-top-color:var(--blue);
+  border-radius:50%;animation:spin .8s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-txt{font-size:14px;color:var(--text2)}
+
+/* IMPORT BANNER */
+.import-banner{
+  background:var(--gold3);border:1px solid var(--border2);border-radius:8px;
+  padding:12px 16px;margin-bottom:16px;font-size:13px;
+  display:flex;align-items:center;gap:10px;
+}
+
+/* RESPONSIVE */
+@media(max-width:768px){
+  .sidebar{display:none}.stats-row{grid-template-columns:repeat(2,1fr)}
+  .form-grid{grid-template-columns:1fr}.det-grid{grid-template-columns:1fr}
+  .dash-grid{grid-template-columns:1fr}.content{padding:12px}
+  .topbar-logo span{display:none}
+}
+
+/* SCROLLBAR */
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(30,193,246,.25);border-radius:2px}
+
+/* TOAST */
+.toast{
+  position:fixed;bottom:24px;right:24px;z-index:9999;
+  background:var(--card3);border:1px solid var(--green);border-radius:8px;
+  padding:12px 20px;color:var(--green);font-size:13px;font-weight:600;
+  display:none;box-shadow:0 8px 24px rgba(0,0,0,.5);
+}
+.toast.show{display:block;animation:slide-in .3s ease}
+@keyframes slide-in{from{transform:translateX(60px);opacity:0}to{transform:translateX(0);opacity:1}}
+</style>
+</head>
+<body>
+
+<!-- LOADING -->
+<div id="loading-screen">
+  <div class="loading-spinner"></div>
+  <div class="loading-txt">Conectando ao Firebase...</div>
+</div>
+
+<!-- LOGIN -->
+<div id="login-screen" style="display:none">
+  <div class="login-box">
+    <div class="login-logo">🌿</div>
+    <div class="login-brand">CONSULT S.A.</div>
+    <div class="login-sub">Soluções Ambientais</div>
+    <div class="login-label">Senha de acesso</div>
+    <input class="login-input" type="password" id="login-pwd" placeholder="••••••••">
+    <button class="login-btn" id="login-btn" onclick="doLogin()">Entrar no sistema</button>
+    <div class="login-err" id="login-err">⚠ Senha incorreta. Tente novamente.</div>
+    <div class="login-footer">
+      Acesso restrito · Consult S.A.<br>
+      Jataí, Goiás — Brasil
+    </div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <div class="topbar">
+    <div class="topbar-logo">🌿 <span>CONSULT S.A.</span></div>
+    <span class="topbar-sep">|</span>
+    <span class="topbar-view" id="topbar-view">Projetos</span>
+    <div class="search-wrap">
+      <span style="color:var(--text3)">🔍</span>
+      <input type="text" id="search-inp" placeholder="Buscar cliente, serviço, ID..." oninput="applyFilters()">
+    </div>
+    <div class="topbar-right">
+      <span class="sync-dot" id="sync-dot"></span>
+      <span class="sync-label" id="sync-label">Conectando...</span>
+      <button class="btn btn-primary btn-sm" onclick="openAddModal()">+ Novo</button>
+      <div class="btn btn-ghost btn-sm" onclick="doLogout()" style="cursor:pointer">🔒 Sair</div>
+    </div>
+  </div>
+
+  <div class="app-body">
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <div class="sidebar-section">Visualizações</div>
+      <div class="nav-item active" data-view="projetos" onclick="showView('projetos',this)"><span class="ni">📋</span>Projetos <span class="nav-badge" id="nb-total">0</span></div>
+      <div class="nav-item" data-view="kanban" onclick="showView('kanban',this)"><span class="ni">🗂</span>Kanban</div>
+      <div class="nav-item" data-view="dashboard" onclick="showView('dashboard',this)"><span class="ni">📊</span>Dashboard</div>
+      <div class="nav-item" data-view="prazos" onclick="showView('prazos',this)"><span class="ni">📅</span>Prazos <span class="nav-badge red" id="nb-urg">0</span></div>
+      <div class="nav-item" data-view="timer" onclick="showView('timer',this)"><span class="ni">⏱</span>Cronômetros</div>
+      <div class="nav-item" data-view="docs" onclick="showView('docs',this)"><span class="ni">📁</span>Documentos</div>
+
+      <div class="sidebar-section">Equipe</div>
+      <div class="nav-item" onclick="filterResp('Flávia',this)"><span class="ni">👩</span>Flávia <span class="nav-badge" id="nb-flavia">0</span></div>
+      <div class="nav-item" onclick="filterResp('Jamile',this)"><span class="ni">👩</span>Jamile <span class="nav-badge gold" id="nb-jamile">0</span></div>
+      <div class="nav-item" onclick="filterResp('Michele',this)"><span class="ni">👩</span>Michele <span class="nav-badge purple" id="nb-michele">0</span></div>
+      <div class="nav-item" onclick="filterResp('Natalia',this)"><span class="ni">👩</span>Natalia <span class="nav-badge green" id="nb-natalia">0</span></div>
+
+      <div class="sidebar-section">Dados</div>
+      <div class="nav-item" onclick="openAddModal()"><span class="ni">➕</span>Novo Projeto</div>
+      <div class="nav-item" onclick="exportCSV()"><span class="ni">📤</span>Exportar CSV</div>
+      <div class="nav-item" onclick="triggerImport()"><span class="ni">📥</span>Importar CSV</div>
+
+      <div class="sidebar-footer">
+        <strong style="color:var(--gold);display:block">Consult S.A.</strong>
+        Jataí · Goiás<br>
+        <span id="clock">--:--</span> · <span id="today-date"></span><br>
+        <span id="online-count" style="color:var(--blue)"></span>
+      </div>
+    </aside>
+
+    <div class="content">
+      <!-- ALERT -->
+      <div class="alert-banner" id="alert-banner" style="display:none">
+        <span>⚠️</span>
+        <div><strong id="alert-txt"></strong> <span id="alert-sub"></span></div>
+        <button class="btn btn-ghost btn-sm" style="margin-left:auto" onclick="showView('prazos',null)">Ver prazos →</button>
+      </div>
+
+      <!-- VIEW PROJETOS -->
+      <div id="view-projetos" class="view-panel active">
+        <div class="stats-row">
+          <div class="stat-card sc-blue"><div class="stat-num" id="s-total">0</div><div class="stat-lbl">Total</div></div>
+          <div class="stat-card sc-orange"><div class="stat-num" id="s-and">0</div><div class="stat-lbl">Em Andamento</div></div>
+          <div class="stat-card sc-green"><div class="stat-num" id="s-conc">0</div><div class="stat-lbl">Concluídos</div></div>
+          <div class="stat-card sc-gold"><div class="stat-num" id="s-prot">0</div><div class="stat-lbl">Protocolados</div></div>
+          <div class="stat-card sc-red"><div class="stat-num" id="s-notif">0</div><div class="stat-lbl">Notificados</div></div>
+          <div class="stat-card sc-purple"><div class="stat-num" id="s-mon">0</div><div class="stat-lbl">Monitoramento</div></div>
+        </div>
+        <div class="c-card">
+          <div class="c-card-header">
+            <span class="c-card-title" id="tbl-title">Todos os Projetos</span>
+            <div style="display:flex;gap:6px">
+              <button class="btn btn-ghost btn-sm" onclick="clearFilter()">Limpar</button>
+              <button class="btn btn-primary btn-sm" onclick="openAddModal()">+ Novo</button>
+            </div>
+          </div>
+          <div class="filter-bar">
+            <button class="fb on" onclick="filterStatus('',this)">Todos</button>
+            <button class="fb" onclick="filterStatus('Em andamento',this)">Em andamento</button>
+            <button class="fb" onclick="filterStatus('Não iniciado',this)">Não iniciado</button>
+            <button class="fb" onclick="filterStatus('Protocolado',this)">Protocolado</button>
+            <button class="fb" onclick="filterStatus('Em monitoramento',this)">Monitoramento</button>
+            <button class="fb" onclick="filterStatus('Concluído',this)">Concluído</button>
+            <button class="fb" onclick="filterStatus('Notificado',this)">Notificado</button>
+            <button class="fb" onclick="filterPrio('Alta',this)">🔴 Alta</button>
+          </div>
+          <div class="tbl-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th onclick="sortBy('id')">ID ↕</th>
+                  <th onclick="sortBy('cliente')">Cliente ↕</th>
+                  <th>Imóvel</th>
+                  <th>Serviço</th>
+                  <th onclick="sortBy('resp')">Resp. ↕</th>
+                  <th onclick="sortBy('status')">Status ↕</th>
+                  <th onclick="sortBy('prazo')">Prazo ↕</th>
+                  <th>Prioridade</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="tbl-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- VIEW KANBAN -->
+      <div id="view-kanban" class="view-panel">
+        <div class="kanban-board" id="kanban-board"></div>
+      </div>
+
+      <!-- VIEW DASHBOARD -->
+      <div id="view-dashboard" class="view-panel">
+        <div class="dash-grid">
+          <div class="dash-card"><div class="dash-card-title">📊 Status</div><div id="d-status"></div></div>
+          <div class="dash-card"><div class="dash-card-title">👩 Por Responsável</div><div id="d-resp"></div></div>
+          <div class="dash-card"><div class="dash-card-title">🗂 Top Serviços</div><div id="d-types"></div></div>
+          <div class="dash-card" style="grid-column:1/-1"><div class="dash-card-title">📈 Carga de Trabalho</div><div id="d-bars"></div></div>
+        </div>
+      </div>
+
+      <!-- VIEW PRAZOS -->
+      <div id="view-prazos" class="view-panel">
+        <div class="c-card">
+          <div class="c-card-header">
+            <span class="c-card-title">📅 Controle de Prazos</span>
+            <div style="display:flex;gap:6px">
+              <button class="fb" onclick="filterPrazos(-1,this)">Vencidos</button>
+              <button class="fb" onclick="filterPrazos(7,this)">7 dias</button>
+              <button class="fb" onclick="filterPrazos(30,this)">30 dias</button>
+              <button class="fb on" onclick="filterPrazos(9999,this)">Todos</button>
+            </div>
+          </div>
+          <div class="c-card-body"><div id="prazos-list"></div></div>
+        </div>
+      </div>
+
+      <!-- VIEW TIMER -->
+      <div id="view-timer" class="view-panel">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;max-width:860px">
+          <div class="timer-wrap">
+            <div class="timer-head"><span class="timer-title">⏱ Cronômetro</span><span style="font-size:11px;color:var(--text3)">Tempo por etapa</span></div>
+            <div class="timer-body">
+              <select class="t-sel" id="timer-sel" onchange="updateTimerProj()"><option value="">— Selecionar projeto —</option></select>
+              <input type="text" class="t-inp" id="timer-stage" placeholder="Nome da etapa (ex: Elaboração do laudo, Visita técnica)">
+              <div class="timer-display" id="timer-display">
+                <div class="timer-clock" id="timer-clock">00:00:00</div>
+                <div class="timer-status" id="timer-status">Parado</div>
+                <div class="timer-proj-lbl" id="timer-proj-lbl">Nenhum projeto selecionado</div>
+              </div>
+              <div class="timer-controls">
+                <button class="tb tb-play" onclick="timerStart()" title="Iniciar">▶</button>
+                <button class="tb tb-pause" onclick="timerPause()" title="Pausar">⏸</button>
+                <button class="tb tb-stop" onclick="timerStop()" title="Salvar">⏹</button>
+              </div>
+              <p style="font-size:11px;color:var(--text3);text-align:center;margin-bottom:0">▶ iniciar · ⏸ pausar · ⏹ salvar registro</p>
+            </div>
+          </div>
+          <div class="timer-wrap">
+            <div class="timer-head"><span class="timer-title">📝 Histórico</span><button class="btn btn-ghost btn-sm" onclick="clearTimerLog()">Limpar</button></div>
+            <div class="timer-body" style="max-height:400px;overflow-y:auto"><div id="timer-log"></div></div>
+          </div>
+        </div>
+        <div class="c-card" style="margin-top:16px;max-width:860px">
+          <div class="c-card-header"><span class="c-card-title">⏱ Tempo Total por Projeto</span></div>
+          <div class="c-card-body"><div id="timer-summary"></div></div>
+        </div>
+      </div>
+
+      <!-- VIEW DOCS -->
+      <div id="view-docs" class="view-panel">
+        <div class="c-card" style="max-width:860px">
+          <div class="c-card-header">
+            <span class="c-card-title">📁 Documentos</span>
+            <button class="btn btn-primary btn-sm" onclick="openDocModal()">+ Vincular documento</button>
+          </div>
+          <div class="c-card-body">
+            <select class="fs" style="width:280px;margin-bottom:14px" id="doc-filter" onchange="renderDocs()"><option value="">— Todos os projetos —</option></select>
+            <div id="doc-list"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL DETALHE -->
+<div class="overlay" id="ov-detail">
+  <div class="modal" style="max-width:700px">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:20px">
+      <div><div class="modal-title" id="det-title">Projeto</div><div style="font-family:'DM Mono',monospace;font-size:12px;color:var(--blue)" id="det-id"></div></div>
+      <button class="btn btn-ghost btn-sm" onclick="closeOv('ov-detail')">✕</button>
+    </div>
+    <div id="det-body"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="startTimerFor()">⏱ Cronometrar</button>
+      <button class="btn btn-ghost" onclick="editFromDetail()">✏️ Editar</button>
+      <button class="btn btn-danger" onclick="deleteFromDetail()">🗑 Excluir</button>
+      <button class="btn btn-primary" onclick="closeOv('ov-detail')">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL ADD/EDIT -->
+<div class="overlay" id="ov-add">
+  <div class="modal">
+    <div class="modal-title" id="add-title">+ Novo <span>Projeto</span></div>
+    <div class="form-grid">
+      <div class="fg"><label class="fl">ID do Projeto</label><input class="fi" id="f-id" placeholder="ex: R/2026-33"></div>
+      <div class="fg"><label class="fl">Mês Entrada</label><input class="fi" id="f-mes" placeholder="ex: Março"></div>
+      <div class="fg"><label class="fl">Cliente *</label><input class="fi" id="f-cliente" placeholder="Nome do cliente"></div>
+      <div class="fg"><label class="fl">Imóvel</label><input class="fi" id="f-imovel" placeholder="ex: Faz. Santa Maria"></div>
+      <div class="fg full"><label class="fl">Serviço *</label><input class="fi" id="f-servico" placeholder="Descreva o serviço"></div>
+      <div class="fg"><label class="fl">Responsável</label>
+        <select class="fs" id="f-resp"><option value="">—</option><option>Flávia</option><option>Jamile</option><option>Michele</option><option>Natalia</option><option>Gabriel</option></select>
+      </div>
+      <div class="fg"><label class="fl">Status</label>
+        <select class="fs" id="f-status"><option>Não iniciado</option><option>Em andamento</option><option>Protocolado</option><option>Em monitoramento</option><option>Concluído</option><option>Notificado</option><option>Aguardando ass. TCA</option></select>
+      </div>
+      <div class="fg"><label class="fl">Prazo</label><input class="fi" id="f-prazo" placeholder="dd/mm/aaaa"></div>
+      <div class="fg"><label class="fl">Prioridade</label>
+        <select class="fs" id="f-prioridade"><option value="">—</option><option>Alta</option><option>Média</option><option>Baixa</option></select>
+      </div>
+      <div class="fg"><label class="fl">Data Início</label><input class="fi" id="f-inicio" placeholder="dd/mm/aaaa"></div>
+      <div class="fg"><label class="fl">Data Protocolo</label><input class="fi" id="f-protocolo" placeholder="dd/mm/aaaa"></div>
+      <div class="fg"><label class="fl">Data Conclusão</label><input class="fi" id="f-conclusao" placeholder="dd/mm/aaaa"></div>
+      <div class="fg"><label class="fl">Parecer</label><input class="fi" id="f-parecer" placeholder="ex: Deferido"></div>
+      <div class="fg full"><label class="fl">Observações</label><textarea class="ft" id="f-obs" placeholder="Notas, pendências, andamento..."></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeOv('ov-add')">Cancelar</button>
+      <button class="btn btn-primary" id="save-btn" onclick="saveProject()">💾 Salvar na Nuvem</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL DOC -->
+<div class="overlay" id="ov-doc">
+  <div class="modal" style="max-width:480px">
+    <div class="modal-title">📎 Vincular <span>Documento</span></div>
+    <div class="fg" style="margin-bottom:12px"><label class="fl">Projeto</label><select class="fs" id="doc-proj-sel"></select></div>
+    <div class="fg" style="margin-bottom:12px"><label class="fl">Descrição</label><input class="fi" id="doc-desc" placeholder="ex: Laudo técnico, CAR, Protocolo..."></div>
+    <div class="upload-zone" onclick="document.getElementById('doc-file').click()">
+      📄 Clique para selecionar arquivo<br>
+      <span style="font-size:11px;color:var(--text3)">PDF, DOC, XLSX, JPG, PNG</span>
+    </div>
+    <input type="file" id="doc-file" style="display:none" onchange="handleDocFile(event)">
+    <div id="doc-file-name" style="font-size:12px;color:var(--blue);margin-top:8px;text-align:center"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeOv('ov-doc')">Cancelar</button>
+      <button class="btn btn-primary" onclick="saveDoc()">Vincular</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<input type="file" id="csv-inp" accept=".csv" style="display:none" onchange="handleCSVImport(event)">
+
+<script>
+// ================================================================
+// CONSULT S.A. — Sistema de Gestão de Projetos (Firebase Edition)
+// ================================================================
+const PASS = 'consult2024'; // Altere a senha aqui
+
+const RAW_DATA = [{"ID do projeto": "U/2026-03", "Mês entrada": "Fevereiro", "Cliente": "Condominio Itália", "Nome Imóvel": "Condominio Itália", "Serviço": "PCA e Acompanhamento do processo", "Responsável I": "Natalia", "Status": "Não iniciado", "Parecer": "", "Prazo": "", "Observação": "Solicitamos dilação de prazo no dia 24/03/2026 para apresentação dos demais relatórios técnicos.", "Data inicio projeto": "", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "U/2026-02", "Mês entrada": "", "Cliente": "Posto Rio Doce", "Nome Imóvel": "Rua Jerônimo Vilela", "Serviço": "Renovação LO e CADRE", "Responsável I": "Flávia", "Status": "Em andamento", "Parecer": "", "Prazo": "08/03/2026", "Observação": "Prazo de 120 dias para renovação da LO já havia sido extrapolado no ato da contratação", "Data inicio projeto": "02/02/2026", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "U/2026-01", "Mês entrada": "Janeiro", "Cliente": "Posto Rio Claro", "Nome Imóvel": "Av. Pio XII", "Serviço": "Renovação LO e CADRE", "Responsável I": "Flávia", "Status": "Protocolado", "Parecer": "", "Prazo": "03/02/2026", "Observação": "Protocolo dentro do prazo. Processo 1733/2010", "Data inicio projeto": "29/01/2026", "Data de protocolo": "03/02/2026", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "U/2025-07", "Mês entrada": "", "Cliente": "Ajade", "Nome Imóvel": "Ajade", "Serviço": "Renovação LO", "Responsável I": "Flávia", "Status": "Notificado", "Parecer": "", "Prazo": "19/12/2025", "Observação": "Protocolado em 30/12/2025. Protocolo disponível na pasta. Aguardando taxa para pagamento.\nCarta pendência dia 26/03/2026.", "Data inicio projeto": "19/12/2025", "Data de protocolo": "30/12/2025", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "U/2025-06", "Mês entrada": "", "Cliente": "Eliane Bento", "Nome Imóvel": "Sitio São José", "Serviço": "Dispensa outorga", "Responsável I": "Jamile", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "Documento divergente contrato de comodato;", "Data inicio projeto": "01/08/2025", "Data de protocolo": "07/10/2025", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "15/11/2025", "Dias de execução": "106", "Prioridade": "Baixa"}, {"ID do projeto": "U/2025-05", "Mês entrada": "", "Cliente": "Grupo Paraíso", "Nome Imóvel": "Vitor Priori", "Serviço": "Relatório MP", "Responsável I": "Flávia", "Status": "Concluído", "Parecer": "", "Prazo": "15/08/2025", "Observação": "", "Data inicio projeto": "04/08/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "13/08/2025", "Dias de execução": "9", "Prioridade": ""}, {"ID do projeto": "U/2025-04", "Mês entrada": "", "Cliente": "Expresso Nepomuceno", "Nome Imóvel": "Unidade Jataí", "Serviço": "CADRE", "Responsável I": "Flávia", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "13/05/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "21/07/2025", "Dias de execução": "69", "Prioridade": ""}, {"ID do projeto": "U/2025-03", "Mês entrada": "", "Cliente": "Balneário Brasnipo", "Nome Imóvel": "Clube balneário", "Serviço": "PRAD", "Responsável I": "Flávia", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "Tirar fotos com drone ok", "Data inicio projeto": "13/05/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "30/10/2025", "Dias de execução": "170", "Prioridade": "Baixa"}, {"ID do projeto": "U/2025-02", "Mês entrada": "", "Cliente": "WF Reparação", "Nome Imóvel": "Wagner filho", "Serviço": "Declaração de inexigibilidade", "Responsável I": "Jamile", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "21/03/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "21/03/2025", "Dias de execução": "0", "Prioridade": ""}, {"ID do projeto": "U/2025-01", "Mês entrada": "", "Cliente": "Café São Thomaz", "Nome Imóvel": "Faz. São tomaz", "Serviço": "Declaração de inexigibilidade", "Responsável I": "Michele", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "13/03/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "13/03/2025", "Dias de execução": "0", "Prioridade": ""}, {"ID do projeto": "TCA/2024-14.15", "Mês entrada": "", "Cliente": "Ronyse e Victor", "Nome Imóvel": "Faz. Marcelina", "Serviço": "15. PROMOVER A REGULARIZAÇÃO DA OUTORGA PARA USO DA ÁGUA. PRAZO: 01 ANO.", "Responsável I": "Flávia", "Status": "Em monitoramento", "Parecer": "", "Prazo": "15/12/2026", "Observação": "Tipo de Obrigação: Atendimento obrigatório único com prazo específico | Tipo do Atendimento: Obrigatório | Situação da Obrigação: Dentro do prazo ou em dia", "Data inicio projeto": "", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "TCA/2024-14.12", "Mês entrada": "", "Cliente": "Ronyse e Victor", "Nome Imóvel": "Faz. Marcelina", "Serviço": "12. PROMOVER A RECUPERAÇÃO DA ÁREA DEGRADADA, SUPRIMIDA SEM AUTORIZAÇÃO APÓS A DATA DE 27/12/2019, EM RESERVA LEGAL, POR MEIO DA TÉCNICA DE REGENERAÇÃO NATURAL.", "Responsável I": "Jamile", "Status": "Em monitoramento", "Parecer": "", "Prazo": "14/12/2028", "Observação": "Tipo de Obrigação: Atendimento obrigatório único até o vencimento da licença | Tipo do Atendimento: Obrigatório | Situação da Obrigação: Dentro do prazo ou em dia", "Data inicio projeto": "", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "TCA/2024-14.19", "Mês entrada": "", "Cliente": "Ronyse e Victor", "Nome Imóvel": "Faz. Marcelina", "Serviço": "19. REGULARIZAR POR MEIO DO CAR/PRA.", "Responsável I": "Jamile", "Status": "Em monitoramento", "Parecer": "", "Prazo": "", "Observação": "Tipo de Obrigação: Informativa | Tipo do Atendimento: Não se Aplica | Situação da Obrigação: Cumprimento obrigatório sem evidência no sistema", "Data inicio projeto": "", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "TCA/2024-14.2", "Mês entrada": "", "Cliente": "Ronyse e Victor", "Nome Imóvel": "Faz. Marcelina", "Serviço": "2. APRESENTAR COMPROVANTE DE REGULARIZAÇÃO DA REPOSIÇÃO FLORESTAL REFERENTE DA ÁREA SUPRIMIDA SEM AUTORIZAÇÃO, APÓS A DATA DE 27/12/2019. PRAZO: 01 (UM) ANO.", "Responsável I": "Jamile", "Status": "Em monitoramento", "Parecer": "", "Prazo": "15/12/2026", "Observação": "Tipo de Obrigação: Atendimento obrigatório único com prazo específico | Tipo do Atendimento: Obrigatório | Situação da Obrigação: Dentro do prazo ou em dia", "Data inicio projeto": "", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "TCA/2025-15.1", "Mês entrada": "", "Cliente": "Elmar Guimarães", "Nome Imóvel": "Faz. São Pedro", "Serviço": "Averbação de servidão ambiental em matrícula referente a 10% da área de corte de árvores isoladas", "Responsável I": "Jamile", "Status": "Em monitoramento", "Parecer": "", "Prazo": "21/03/2026", "Observação": "Aguardando análise SEMAD", "Data inicio projeto": "24/02/2026", "Data de protocolo": "24/02/2026", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "TCA/2024-10.4", "Mês entrada": "", "Cliente": "Ana Dalva", "Nome Imóvel": "Faz. Lagoa", "Serviço": "Promover licenciamento agricultura e pecuária;", "Responsável I": "Jamile", "Status": "Concluído", "Parecer": "", "Prazo": "13/06/2025", "Observação": "", "Data inicio projeto": "", "Data de protocolo": "18/03/2025", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "25/03/2025", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "TCA/2024-10.3", "Mês entrada": "", "Cliente": "Ana Dalva", "Nome Imóvel": "Faz. Lagoa", "Serviço": "Promover recuperação do processo erosivo laminar", "Responsável I": "Jamile", "Status": "Concluído", "Parecer": "", "Prazo": "13/03/2026", "Observação": "", "Data inicio projeto": "09/03/2026", "Data de protocolo": "16/03/2026", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "16/03/2026", "Dias de execução": "7", "Prioridade": ""}, {"ID do projeto": "TCA/2024-10.2", "Mês entrada": "", "Cliente": "Ana Dalva", "Nome Imóvel": "Faz. Lagoa", "Serviço": "Promover recuperação do processo erosivo por ravinas;", "Responsável I": "", "Status": "Concluído", "Parecer": "", "Prazo": "13/03/2026", "Observação": "", "Data inicio projeto": "09/03/2026", "Data de protocolo": "16/03/2026", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "16/03/2026", "Dias de execução": "7", "Prioridade": ""}, {"ID do projeto": "TCA/2024-10.1", "Mês entrada": "", "Cliente": "Ana Dalva", "Nome Imóvel": "Faz. Lagoa", "Serviço": "Regularizar outorga para uso de água; poço e barragem", "Responsável I": "Flávia", "Status": "Protocolado", "Parecer": "", "Prazo": "13/03/2026", "Observação": "Processo poço 20262628 - arquivado pelo solicitante (relatório não assinado); Processo 20262635 (solicitação 10800) aguardando análise.  Processo barragem 20262642 (solicitação 10824/2026)", "Data inicio projeto": "17/03/2026", "Data de protocolo": "17/03/2026", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "TCA/2025-15.7", "Mês entrada": "", "Cliente": "Elmar Guimarães", "Nome Imóvel": "Faz. São Pedro", "Serviço": "Apresentar outorga de direito de uso da água", "Responsável I": "Jamile", "Status": "Concluído", "Parecer": "", "Prazo": "20/09/2026", "Observação": "Protocolado em 26/11/2025. Processo n. 20252979", "Data inicio projeto": "17/11/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "19/01/2026", "Dias de execução": "63", "Prioridade": ""}, {"ID do projeto": "TCA/2025-15.5", "Mês entrada": "", "Cliente": "Elmar Guimarães", "Nome Imóvel": "Faz. São Pedro", "Serviço": "Regularizar a Reserva Legal no CAR/PRA/SEI", "Responsável I": "Jamile", "Status": "Não iniciado", "Parecer": "", "Prazo": "", "Observação": "Sem prazo", "Data inicio projeto": "", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "TCA/2025-15.4", "Mês entrada": "", "Cliente": "Elmar Guimarães", "Nome Imóvel": "Faz. São Pedro", "Serviço": "Regularização da reposição florestal referente a 40m³/ha suprimido sem autorização", "Responsável I": "Jamile", "Status": "Não iniciado", "Parecer": "", "Prazo": "20/09/2026", "Observação": "", "Data inicio projeto": "", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "TCA/2025-15.3", "Mês entrada": "", "Cliente": "Elmar Guimarães", "Nome Imóvel": "Faz. São Pedro", "Serviço": "Licenciamento ambiental corretivo da atividade agrícola y1.9 (sequeiro/irrigada)", "Responsável I": "Jamile", "Status": "Concluído", "Parecer": "", "Prazo": "19/12/2025", "Observação": "Processo 56883/2025", "Data inicio projeto": "23/10/2025", "Data de protocolo": "28/10/2025", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "09/12/2025", "Dias de execução": "47", "Prioridade": "Baixa"}, {"ID do projeto": "TCA/2025-15.2", "Mês entrada": "", "Cliente": "Elmar Guimarães", "Nome Imóvel": "Faz. São Pedro", "Serviço": "Compensação por danos 10% da área de corte de árvores isoladas sem autorização", "Responsável I": "Jamile", "Status": "Protocolado", "Parecer": "", "Prazo": "20/09/2026", "Observação": "Compensação florestal 1x1 ha e compensação por danos 1x1 ha, com averbação da servidão em matrícula", "Data inicio projeto": "", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "TCA/2025-15.1", "Mês entrada": "", "Cliente": "Elmar Guimarães", "Nome Imóvel": "Faz. São Pedro", "Serviço": "Compensação florestal 1x1 ha e compensação por danos 1x1 ha, com averbação da servidão em matrícula", "Responsável I": "Jamile", "Status": "Protocolado", "Parecer": "", "Prazo": "20/09/2026", "Observação": "Aguardando análise SEMAD", "Data inicio projeto": "24/02/2026", "Data de protocolo": "24/02/2026", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "TCA-R/2024-14.18", "Mês entrada": "", "Cliente": "Ronyse e Victor", "Nome Imóvel": "Faz. Marcelina", "Serviço": "18. REALIZAR A REPOSIÇÃO FLORESTAL REFERENTE A 40M³ (METROS CÚBICOS) POR CADA HECTARE DE VEGETAÇÃO QUE POSSUI CARACTERÍSTICAS DO BIOMA CERRADO: FORMAÇÃO FLORESTAL, SUPRIMIDO SEM AUTORIZAÇÃO APÓS A DATA DE 27/12/2019. PRAZO: 01 (UM) ANO.", "Responsável I": "Jamile", "Status": "Em monitoramento", "Parecer": "", "Prazo": "15/12/2026", "Observação": "Tipo de Obrigação: Atendimento obrigatório único com prazo específico | Tipo do Atendimento: Obrigatório | Situação da Obrigação: Dentro do prazo ou em dia", "Data inicio projeto": "", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "TCA-R/2024-14.17", "Mês entrada": "", "Cliente": "Ronyse e Victor", "Nome Imóvel": "Faz. Marcelina", "Serviço": "17. PROMOVER IMEDIATAMENTE O LICENCIAMENTO AMBIENTAL CORRETIVO DA ATIVIDADE Y1.9 - AGRICULTURA DE SEQUEIRO E/OU IRRIGADA, EM DESENVOLVIMENTO SEM LICENÇA/REGISTRO, E APRESENTAR COMPROVANTE DE REQUERIMENTO. PRAZO: 90 DIAS.", "Responsável I": "Jamile", "Status": "Em monitoramento", "Parecer": "", "Prazo": "15/03/2026", "Observação": "Tipo de Obrigação: Atendimento obrigatório único com prazo específico | Tipo do Atendimento: Obrigatório | Situação da Obrigação: Dentro do prazo ou em dia", "Data inicio projeto": "", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "TCA-R/2024-14.16", "Mês entrada": "", "Cliente": "Ronyse e Victor", "Nome Imóvel": "Faz. Marcelina", "Serviço": "16. PROMOVER IMEDIATAMENTE O LICENCIAMENTO AMBIENTAL CORRETIVO DA ATIVIDADE Y1.2 - PECUÁRIA EXTENSIVA E SEMI EXTENSIVA, EM DESENVOLVIMENTO SEM LICENÇA/REGISTRO, E APRESENTAR COMPROVANTE DE REQUERIMENTO. PRAZO: 90 DIAS.", "Responsável I": "Jamile", "Status": "Em monitoramento", "Parecer": "", "Prazo": "15/03/2026", "Observação": "Tipo de Obrigação: Atendimento obrigatório único com prazo específico | Tipo do Atendimento: Obrigatório | Situação da Obrigação: Dentro do prazo ou em dia", "Data inicio projeto": "", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "TCA-R/2024-14.14", "Mês entrada": "", "Cliente": "Ronyse e Victor", "Nome Imóvel": "Faz. Marcelina", "Serviço": "14. PROMOVER A RECUPERAÇÃO DA ÁREA DEGRADADA, SUPRIMIDA SEM AUTORIZAÇÃO ENTRE AS DATAS DE 22/07/2008 E 27/12/2019, EM ÁREA DE PRESERVAÇÃO PERMANENTE/ÁREA DE USO RESTRITO, PARA IMPLANTAÇÃO DE ATIVIDADES DE AGRICULTURA, PECUÁRIA EXTENSIVA E SILVICULTURA, POR MEIO DA TÉCNICA DE REGENERAÇÃO NATURAL.", "Responsável I": "Jamile", "Status": "Em monitoramento", "Parecer": "", "Prazo": "15/12/2026", "Observação": "Tipo de Obrigação: Atendimento obrigatório recorrente | Tipo do Atendimento: Obrigatório | Situação da Obrigação: Dentro do prazo ou em dia", "Data inicio projeto": "", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "TCA-R/2024-14.13", "Mês entrada": "", "Cliente": "Ronyse e Victor", "Nome Imóvel": "Faz. Marcelina", "Serviço": "13. PROMOVER A RECUPERAÇÃO DA ÁREA DEGRADADA, SUPRIMIDA SEM AUTORIZAÇÃO APÓS A DATA DE 27/12/2019, EM ÁREA DE PRESERVAÇÃO PERMANENTE/ÁREA DE USO RESTRITO, PARA IMPLANTAÇÃO DE ATIVIDADES SEM PREVISÃO LEGAL POR MEIO DA TÉCNICA DE REGENERAÇÃO NATURAL.", "Responsável I": "Jamile", "Status": "Em monitoramento", "Parecer": "", "Prazo": "15/12/2026", "Observação": "Tipo de Obrigação: Atendimento obrigatório recorrente | Tipo do Atendimento: Obrigatório | Situação da Obrigação: Dentro do prazo ou em dia", "Data inicio projeto": "", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "TCA-R/2024-14.11", "Mês entrada": "", "Cliente": "Ronyse e Victor", "Nome Imóvel": "Faz. Marcelina", "Serviço": "11. PROMOVER A RECUPERAÇÃO DA ÁREA DE RESERVA LEGAL, NA POLIGONAL DECLARADA NO ÂMBITO DESTE PROCEDIMENTO, SUPRIMIDA IRREGULARMENTE APÓS A DATA DE 27/12/2019, E APRESENTAR RELATÓRIO ANUAL DURANTE TRÊS ANOS COMPROVANDO A RECUPERAÇÃO DA ÁREA DE RESERVA LEGAL SUPRIMIDA SEM AUTORIZAÇÃO. PRAZO: ANUAL DURANTE TRÊS ANOS PARA RECUPERAÇÃO.", "Responsável I": "Jamile", "Status": "Em monitoramento", "Parecer": "", "Prazo": "15/12/2026", "Observação": "Tipo de Obrigação: Atendimento obrigatório recorrente | Tipo do Atendimento: Obrigatório | Situação da Obrigação: Dentro do prazo ou em dia", "Data inicio projeto": "", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "TCA-R/2024-14.10", "Mês entrada": "", "Cliente": "Ronyse e Victor", "Nome Imóvel": "Faz. Marcelina", "Serviço": "10. PROMOVER A MANUTENÇÃO DAS INTERVENÇÕES REALIZADAS PARA RECUPERAÇÃO DE ÁREA DEGRADADA EM ÁREA DE PRESERVAÇÃO PERMANENTE E APRESENTAR A EVOLUÇÃO DA ÁREA A PARTIR DA TÉCNICA DE REGENERAÇÃO NATURAL. (Recorrente 2)", "Responsável I": "Jamile", "Status": "Em monitoramento", "Parecer": "", "Prazo": "15/12/2026", "Observação": "Tipo de Obrigação: Atendimento obrigatório recorrente | Tipo do Atendimento: Obrigatório | Situação da Obrigação: Dentro do prazo ou em dia", "Data inicio projeto": "", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "TCA-R/2024-14.9", "Mês entrada": "", "Cliente": "Ronyse e Victor", "Nome Imóvel": "Faz. Marcelina", "Serviço": "9. PROMOVER A MANUTENÇÃO DAS INTERVENÇÕES REALIZADAS PARA RECUPERAÇÃO DE ÁREA DEGRADADA EM ÁREA DE PRESERVAÇÃO PERMANENTE E APRESENTAR A EVOLUÇÃO DA ÁREA A PARTIR DA TÉCNICA DE REGENERAÇÃO NATURAL. (Recorrente 1)", "Responsável I": "Jamile", "Status": "Em monitoramento", "Parecer": "", "Prazo": "15/12/2026", "Observação": "Tipo de Obrigação: Atendimento obrigatório recorrente | Tipo do Atendimento: Obrigatório | Situação da Obrigação: Dentro do prazo ou em dia", "Data inicio projeto": "", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "TCA-R/2024-14.8", "Mês entrada": "", "Cliente": "Ronyse e Victor", "Nome Imóvel": "Faz. Marcelina", "Serviço": "8. PROMOVER A MANUTENÇÃO DAS INTERVENÇÕES REALIZADAS PARA RECUPERAÇÃO DE ÁREA DEGRADADA EM RESERVA LEGAL E APRESENTAR A EVOLUÇÃO DA ÁREA A PARTIR DA TÉCNICA DE REGENERAÇÃO NATURAL.", "Responsável I": "Jamile", "Status": "Em monitoramento", "Parecer": "", "Prazo": "14/12/2028", "Observação": "Tipo de Obrigação: Atendimento obrigatório único até o vencimento da licença | Tipo do Atendimento: Obrigatório | Situação da Obrigação: Dentro do prazo ou em dia", "Data inicio projeto": "", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "TCA-R/2024-14.7", "Mês entrada": "", "Cliente": "Ronyse e Victor", "Nome Imóvel": "Faz. Marcelina", "Serviço": "7. PROMOVER A COMPENSAÇÃO POR DANOS, NO MESMO IMÓVEL, DE 10% DA ÁREA ONDE OCORREU O CORTE DE ÁRVORES ISOLADAS REALIZADO SEM AUTORIZAÇÃO APÓS A DATA DE 27/12/2019, PARA O DESENVOLVIMENTO DE ATIVIDADES DE QUALQUER NATUREZA, POR MEIO DE SERVIDÃO AMBIENTAL PERPÉTUA NOS TERMOS DOS ARTS. 9º-A, 9º-B E 9º-C DA LEI FEDERAL Nº 6.938, DE 31 DE AGOSTO DE 1981. PRAZO: 1 ANO.", "Responsável I": "Jamile", "Status": "Em monitoramento", "Parecer": "", "Prazo": "15/12/2026", "Observação": "Tipo de Obrigação: Atendimento obrigatório único com prazo específico | Tipo do Atendimento: Obrigatório | Situação da Obrigação: Dentro do prazo ou em dia", "Data inicio projeto": "", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "TCA-R/2024-14.6", "Mês entrada": "", "Cliente": "Ronyse e Victor", "Nome Imóvel": "Faz. Marcelina", "Serviço": "6. PROMOVER A COMPENSAÇÃO FLORESTAL E/OU COMPENSAÇÃO POR DANOS, POR MEIO DE SERVIDÃO AMBIENTAL EM CARÁTER PERPÉTUO NO MESMO IMÓVEL, NOS TERMOS DOS ARTS. 9º-A, 9º-B, 9º-C DA LEI FEDERAL Nº 6.938/1981, NA PROPORÇÃO DE COMPENSAÇÃO FLORESTAL DE 1X1 HECTARE E COMPENSAÇÃO POR DANOS DE 2X1 HECTARE, DEVIDO A SUPRESSÃO DE VEGETAÇÃO NATIVA SEM AUTORIZAÇÃO, OCORRIDA APÓS A DATA 27/12/2019, EM ÁREA DE PRESERVAÇÃO PERMANENTE E/OU DE USO RESTRITO PARA O DESENVOLVIMENTO DE ATIVIDADE CARACTERIZADA COMO SEM PREVISÃO LEGAL, E APRESENTAR A COMPROVAÇÃO DA AVERBAÇÃO DA SERVIDÃO EM MATRÍCULA DO IMÓVEL.", "Responsável I": "Jamile", "Status": "Em monitoramento", "Parecer": "", "Prazo": "15/12/2026", "Observação": "Tipo de Obrigação: Atendimento obrigatório único com prazo específico | Tipo do Atendimento: Obrigatório | Situação da Obrigação: Dentro do prazo ou em dia", "Data inicio projeto": "", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "TCA-R/2024-14.5", "Mês entrada": "", "Cliente": "Ronyse e Victor", "Nome Imóvel": "Faz. Marcelina", "Serviço": "5. PROMOVER A COMPENSAÇÃO FLORESTAL E/OU COMPENSAÇÃO POR DANOS, POR MEIO DE SERVIDÃO AMBIENTAL EM CARÁTER PERPÉTUO NO MESMO IMÓVEL, NOS TERMOS DOS ARTS. 9º-A, 9º-B, 9º-C DA LEI FEDERAL Nº 6.938/1981, NA PROPORÇÃO DE COMPENSAÇÃO FLORESTAL DE 1X1 HECTARE E COMPENSAÇÃO POR DANOS DE 1X1 HECTARE, DEVIDO A SUPRESSÃO DE VEGETAÇÃO NATIVA SEM AUTORIZAÇÃO, OCORRIDA APÓS A DATA 27/12/2019, EM ÁREA PASSÍVEL PARA O DESENVOLVIMENTO DE ATIVIDADE DE QUALQUER NATUREZA, E APRESENTAR A COMPROVAÇÃO DA AVERBAÇÃO DA SERVIDÃO EM MATRÍCULA DO IMÓVEL. PRAZO: EM ATÉ 01 (UM) ANO.", "Responsável I": "Jamile", "Status": "Em monitoramento", "Parecer": "", "Prazo": "15/12/2026", "Observação": "Tipo de Obrigação: Atendimento obrigatório único com prazo específico | Tipo do Atendimento: Obrigatório | Situação da Obrigação: Dentro do prazo ou em dia", "Data inicio projeto": "", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "TCA/2024-14.4", "Mês entrada": "", "Cliente": "Ronyse e Victor", "Nome Imóvel": "Faz. Marcelina", "Serviço": "4. APRESENTAR OUTORGA DE DIREITO DE USO DA ÁGUA. PRAZO: 01 ANO.", "Responsável I": "Flávia", "Status": "Em monitoramento", "Parecer": "", "Prazo": "15/12/2026", "Observação": "Tipo de Obrigação: Atendimento obrigatório único com prazo específico | Tipo do Atendimento: Obrigatório | Situação da Obrigação: Dentro do prazo ou em dia", "Data inicio projeto": "", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "TCA/2024-14.3", "Mês entrada": "", "Cliente": "Ronyse e Victor", "Nome Imóvel": "Faz. Marcelina", "Serviço": "3. APRESENTAR COMPROVANTE DE REGULARIZAÇÃO DO PAGAMENTO DA TAXA DE LICENCIAMENTO AMBIENTAL REFERENTE DA ÁREA SUPRIMIDA SEM AUTORIZAÇÃO, APÓS A DATA DE 27/12/2019. PRAZO: 01 (UM) ANO.", "Responsável I": "Jamile", "Status": "Em monitoramento", "Parecer": "", "Prazo": "15/12/2026", "Observação": "Tipo de Obrigação: Atendimento obrigatório único com prazo específico | Tipo do Atendimento: Obrigatório | Situação da Obrigação: Dentro do prazo ou em dia", "Data inicio projeto": "", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "TCA/2024-14.1", "Mês entrada": "", "Cliente": "Ronyse e Victor", "Nome Imóvel": "Faz. Marcelina", "Serviço": "1. APRESENTAR A COMPROVAÇÃO DA AVERBAÇÃO DA SERVIDÃO AMBIENTAL EM MATRÍCULA DO IMÓVEL, REFERENTE A 10 % DA ÁREA ONDE OCORREU O CORTE DE ÁRVORES ISOLADAS, NO MESMO IMÓVEL, OCORRIDA APÓS A DATA DE 27/12/2019, PARA O DESENVOLVIMENTO DE ATIVIDADES DE QUALQUER NATUREZA. PRAZO: 6 MESES.", "Responsável I": "Jamile", "Status": "Em monitoramento", "Parecer": "", "Prazo": "13/06/2026", "Observação": "Tipo de Obrigação: Atendimento obrigatório único com prazo específico | Tipo do Atendimento: Obrigatório | Situação da Obrigação: Dentro do prazo ou em dia", "Data inicio projeto": "", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2025-8.3", "Mês entrada": "", "Cliente": "Luiz Renato Cadore", "Nome Imóvel": "Barragem Novo horizonte", "Serviço": "Regularização barragens", "Responsável I": "Flávia", "Status": "Não iniciado", "Parecer": "", "Prazo": "", "Observação": "Sistema Veredas / Vilson realizou levantamento", "Data inicio projeto": "", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": "Baixa"}, {"ID do projeto": "R/2025-8.2", "Mês entrada": "", "Cliente": "Luiz Renato Cadore", "Nome Imóvel": "Barragem Realeza", "Serviço": "Regularização barragens", "Responsável I": "Flávia", "Status": "Não iniciado", "Parecer": "", "Prazo": "", "Observação": "Sistema Veredas/ Vilson realizou levantamento", "Data inicio projeto": "", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": "Baixa"}, {"ID do projeto": "R/2025-8.1", "Mês entrada": "", "Cliente": "Luiz Renato Cadore", "Nome Imóvel": "Barragem Império", "Serviço": "Regularização barragens", "Responsável I": "Flávia", "Status": "Não iniciado", "Parecer": "", "Prazo": "", "Observação": "Sistema Veredas / Vilson realizou levantamento", "Data inicio projeto": "", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": "Baixa"}, {"ID do projeto": "R/2024-8", "Mês entrada": "", "Cliente": "Ademir e Suzamara", "Nome Imóvel": "Estância São José", "Serviço": "Regularização barragem", "Responsável I": "Flávia", "Status": "Não iniciado", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": "Média"}, {"ID do projeto": "R/2025-7", "Mês entrada": "", "Cliente": "Anísio Santos Carvalho", "Nome Imóvel": "Faz. Lagoa (Caiapônia)", "Serviço": "DAI / Retificação CAR  - Cancelamento CAR", "Responsável I": "Jamile", "Status": "Em andamento", "Parecer": "", "Prazo": "16/06/2026", "Observação": "Prazo de 180 dias concedido TCACM.\nDAI protocolada (mas com risco de indeferimento pois os CAR não foram cancelados e tem campos de murundus) ;\nNotificação recebida 16/03 - Anísio", "Data inicio projeto": "", "Data de protocolo": "07/07/2025", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": "Alta"}, {"ID do projeto": "R/2024-7", "Mês entrada": "", "Cliente": "Cristo Rei Madeiras", "Nome Imóvel": "URBANO", "Serviço": "Regularização DOF", "Responsável I": "Jamile", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "Processo deferido, pátio liberado para uso. Aguardando auto de infração ser emitido. Audiência agenda para setembro. \nAcordo feito;", "Data inicio projeto": "", "Data de protocolo": "15/09/2025", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2025-6", "Mês entrada": "", "Cliente": "APA Braveza", "Nome Imóvel": "APA Braveza Perolândia", "Serviço": "Plano de Manejo", "Responsável I": "Flávia", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "", "Data de protocolo": "16/07/2025", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2025-5", "Mês entrada": "", "Cliente": "Paulo Cesar da Silva", "Nome Imóvel": "-", "Serviço": "Inexigibilidade", "Responsável I": "Jamile", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2025-4", "Mês entrada": "", "Cliente": "Adriano Mantelli", "Nome Imóvel": "Faz. em Piranhas", "Serviço": "Laudo técnico", "Responsável I": "Jamile", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "Solicitação de retirada de embargo junto ao Ibama de propriedade vizinha;", "Data inicio projeto": "", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": "Baixa"}, {"ID do projeto": "R/2024-4.1", "Mês entrada": "", "Cliente": "Ronyse e Victor", "Nome Imóvel": "Imaculada conceição", "Serviço": "DAI", "Responsável I": "Jamile", "Status": "Em andamento", "Parecer": "", "Prazo": "", "Observação": "Recebeu AIA dia 13/10/2025 com valor total de 73 mil - Pago", "Data inicio projeto": "12/08/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": "Média"}, {"ID do projeto": "R/2026-29", "Mês entrada": "Março", "Cliente": "SC1 fundo de investimento", "Nome Imóvel": "Fazenda Forquilha", "Serviço": "Retificação de CAR", "Responsável I": "Michele", "Status": "Em andamento", "Parecer": "", "Prazo": "", "Observação": "Michele solicitou a vinculação no CAr e Gabriel fazendo projeto geográfico", "Data inicio projeto": "13/03/2026", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2026-30", "Mês entrada": "Março", "Cliente": "Edvayne", "Nome Imóvel": "Sítio ABC", "Serviço": "Autorização eventual corte de árvores", "Responsável I": "Jamile", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "Edvayne enviou as fotos e Gabriel fez o cadastro no ipê;", "Data inicio projeto": "16/03/2026", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "19/03/2026", "Dias de execução": "3", "Prioridade": ""}, {"ID do projeto": "R/2026-28", "Mês entrada": "Fevereiro", "Cliente": "Paulo César", "Nome Imóvel": "", "Serviço": "Inexibilidade corte eucalipto", "Responsável I": "Jamile", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "14/02/2026", "Data de protocolo": "09/02/2026", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "14/02/2026", "Dias de execução": "0", "Prioridade": ""}, {"ID do projeto": "R/2026-27", "Mês entrada": "Fevereiro", "Cliente": "Grupo Neis", "Nome Imóvel": "Faz. Santa Luzia", "Serviço": "Retificação do CAR", "Responsável I": "Jamile", "Status": "Não iniciado", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "12/02/2026", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2026-26", "Mês entrada": "Fevereiro", "Cliente": "Leny Carvalho", "Nome Imóvel": "Boa vista do rio CLaro", "Serviço": "Relatório de monitoramento PRAD", "Responsável I": "Jamile", "Status": "Em andamento", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "12/02/2026", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2026-25", "Mês entrada": "Fevereiro", "Cliente": "Alan Rocha", "Nome Imóvel": "Faz. boa vista do rio claro ld serrinha", "Serviço": "Inexibilidade Agricultura de sequeiro", "Responsável I": "Jamile", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "12/02/2026", "Data de protocolo": "12/02/2026", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "13/02/2026", "Dias de execução": "1", "Prioridade": ""}, {"ID do projeto": "R/2026-22.3", "Mês entrada": "Fevereiro", "Cliente": "Grupo Pelizon", "Nome Imóvel": "Pelizon Armazens Gerais", "Serviço": "Inexigibilidade Logistica Reversa", "Responsável I": "Flávia", "Status": "Protocolado", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "12/02/2026", "Data de protocolo": "12/02/2026", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "13/02/2026", "Dias de execução": "1", "Prioridade": ""}, {"ID do projeto": "R/2026-22.2", "Mês entrada": "Fevereiro", "Cliente": "Grupo Pelizon", "Nome Imóvel": "Pelizon Armazens Gerais", "Serviço": "Inexigibilidade Logistica Reversa", "Responsável I": "Flávia", "Status": "Protocolado", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "12/02/2026", "Data de protocolo": "12/02/2026", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "13/02/2026", "Dias de execução": "1", "Prioridade": ""}, {"ID do projeto": "R/2026-22.1", "Mês entrada": "Fevereiro", "Cliente": "Grupo Pelizon", "Nome Imóvel": "Agropecuaria Pelizon", "Serviço": "Inexigibilidade Logistica Reversa", "Responsável I": "Flávia", "Status": "Protocolado", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "12/02/2026", "Data de protocolo": "12/02/2026", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "13/02/2026", "Dias de execução": "1", "Prioridade": ""}, {"ID do projeto": "R/2026-21.2", "Mês entrada": "Fevereiro", "Cliente": "Adriano Xavier", "Nome Imóvel": "Agropecuária Estância F.A.E", "Serviço": "Inexigibilidade Logistica Reversa", "Responsável I": "Flávia", "Status": "Protocolado", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "12/02/2026", "Data de protocolo": "12/02/2026", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "13/02/2026", "Dias de execução": "1", "Prioridade": ""}, {"ID do projeto": "R/2026-21.1", "Mês entrada": "Fevereiro", "Cliente": "Adriano Xavier", "Nome Imóvel": "Agropecuária Xavier", "Serviço": "Inexigibilidade Logistica Reversa", "Responsável I": "Jamile", "Status": "Protocolado", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "12/02/2026", "Data de protocolo": "12/02/2026", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "13/02/2026", "Dias de execução": "1", "Prioridade": ""}, {"ID do projeto": "R/2026-13.6", "Mês entrada": "Fevereiro", "Cliente": "Grupo Gorgen", "Nome Imóvel": "Gorgen transportes", "Serviço": "Inexigibilidade Logistica Reversa", "Responsável I": "Flávia", "Status": "Concluído", "Parecer": "Deferido", "Prazo": "", "Observação": "", "Data inicio projeto": "12/02/2026", "Data de protocolo": "13/02/2026", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "03/03/2026", "Dias de execução": "19", "Prioridade": ""}, {"ID do projeto": "R/2026-13.5", "Mês entrada": "Fevereiro", "Cliente": "Grupo Gorgen", "Nome Imóvel": "Santa Isabel prestadora de serviços", "Serviço": "Inexigibilidade Logistica Reversa", "Responsável I": "Flávia", "Status": "Concluído", "Parecer": "Deferido", "Prazo": "", "Observação": "", "Data inicio projeto": "12/02/2026", "Data de protocolo": "13/02/2026", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "30/03/2026", "Dias de execução": "46", "Prioridade": ""}, {"ID do projeto": "R/2026-13.4", "Mês entrada": "Fevereiro", "Cliente": "Grupo Gorgen", "Nome Imóvel": "3b gorgens agronegocios filial (38.118.379/0007-05)", "Serviço": "Inexigibilidade Logistica Reversa", "Responsável I": "Flávia", "Status": "Protocolado", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "12/02/2026", "Data de protocolo": "12/02/2026", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "13/02/2026", "Dias de execução": "1", "Prioridade": ""}, {"ID do projeto": "R/2026-13.3", "Mês entrada": "Fevereiro", "Cliente": "Grupo Gorgen", "Nome Imóvel": "3b gorgens agronegocios filial (38.118.379/0004-54)", "Serviço": "Inexigibilidade Logistica Reversa", "Responsável I": "Flávia", "Status": "Protocolado", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "12/02/2026", "Data de protocolo": "12/02/2026", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "13/02/2026", "Dias de execução": "1", "Prioridade": ""}, {"ID do projeto": "R/2026-13.2", "Mês entrada": "Fevereiro", "Cliente": "Grupo Gorgen", "Nome Imóvel": "3b gorgens agronegocios filial (38.118.379/0006-16)", "Serviço": "Inexigibilidade Logistica Reversa", "Responsável I": "Flávia", "Status": "Concluído", "Parecer": "Deferido", "Prazo": "", "Observação": "", "Data inicio projeto": "12/02/2026", "Data de protocolo": "12/02/2026", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "13/02/2026", "Dias de execução": "1", "Prioridade": ""}, {"ID do projeto": "R/2026-13.1", "Mês entrada": "Fevereiro", "Cliente": "Grupo Gorgen", "Nome Imóvel": "3b gorgens agronegocios Matriz (38.118.379/0001-01)", "Serviço": "Inexigibilidade Logistica Reversa", "Responsável I": "Flávia", "Status": "Concluído", "Parecer": "Deferido", "Prazo": "", "Observação": "", "Data inicio projeto": "12/02/2026", "Data de protocolo": "12/02/2026", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "13/02/2026", "Dias de execução": "1", "Prioridade": ""}, {"ID do projeto": "R/2026-11.2", "Mês entrada": "Fevereiro", "Cliente": "FNG", "Nome Imóvel": "Fazenda nova geração agronegocios", "Serviço": "Inexigibilidade Logistica Reversa", "Responsável I": "Flávia", "Status": "Concluído", "Parecer": "Deferido", "Prazo": "", "Observação": "", "Data inicio projeto": "12/02/2026", "Data de protocolo": "12/02/2026", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "26/03/2026", "Dias de execução": "42", "Prioridade": ""}, {"ID do projeto": "R/2026-11.1", "Mês entrada": "Fevereiro", "Cliente": "FNG", "Nome Imóvel": "NG trade LTDA", "Serviço": "Inexigibilidade Logistica Reversa", "Responsável I": "Flávia", "Status": "Concluído", "Parecer": "Deferido", "Prazo": "", "Observação": "", "Data inicio projeto": "12/02/2026", "Data de protocolo": "12/02/2026", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "13/03/2026", "Dias de execução": "29", "Prioridade": ""}, {"ID do projeto": "R/2026-10", "Mês entrada": "Fevereiro", "Cliente": "Grupo Neis", "Nome Imóvel": "Faz. Primavera", "Serviço": "Inexigibilidade Logistica Reversa", "Responsável I": "Flávia", "Status": "Protocolado", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "12/02/2026", "Data de protocolo": "12/02/2026", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "13/02/2026", "Dias de execução": "1", "Prioridade": ""}, {"ID do projeto": "R/2026-09", "Mês entrada": "Fevereiro", "Cliente": "Rodobens", "Nome Imóvel": "Rodobens", "Serviço": "Outorga de uso da água", "Responsável I": "Flávia", "Status": "Em andamento", "Parecer": "", "Prazo": "18/03/2026", "Observação": "", "Data inicio projeto": "", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2026-09", "Mês entrada": "Fevereiro", "Cliente": "Adriano Mantelli", "Nome Imóvel": "Agropecuaria LAS", "Serviço": "Inexigibilidade Logistica Reversa", "Responsável I": "Michele", "Status": "Concluído", "Parecer": "Deferido", "Prazo": "", "Observação": "", "Data inicio projeto": "12/02/2026", "Data de protocolo": "12/02/2026", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "09/03/2026", "Dias de execução": "25", "Prioridade": ""}, {"ID do projeto": "R/2026-08", "Mês entrada": "Fevereiro", "Cliente": "Adriano Mantelli", "Nome Imóvel": "MZ Armazéns gerais", "Serviço": "Inexigibilidade Logistica Reversa", "Responsável I": "Flávia", "Status": "Protocolado", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "12/02/2026", "Data de protocolo": "12/02/2026", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "13/02/2026", "Dias de execução": "1", "Prioridade": ""}, {"ID do projeto": "R/2026-07", "Mês entrada": "Fevereiro", "Cliente": "Leonardo Rotta", "Nome Imóvel": "", "Serviço": "Inexigibilidade Logistica reversa", "Responsável I": "Flávia", "Status": "Concluído", "Parecer": "Deferido", "Prazo": "", "Observação": "Inexigibilidade Logistica Reversa", "Data inicio projeto": "12/02/2026", "Data de protocolo": "13/02/2026", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "09/03/2026", "Dias de execução": "25", "Prioridade": ""}, {"ID do projeto": "R/2026-06", "Mês entrada": "Fevereiro", "Cliente": "Victor priori", "Nome Imóvel": "Armazéns Paraiso", "Serviço": "Outorga 2 poço", "Responsável I": "Flávia", "Status": "Em andamento", "Parecer": "", "Prazo": "", "Observação": "Agendar teste bombeamento. Realizado o protocolo em 18/03 do ofício 07/2026, solicitando dilação de prazo para cumprimento da notificação.", "Data inicio projeto": "18/03/2026", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2026-05-3", "Mês entrada": "Fevereiro", "Cliente": "Grupo Neis", "Nome Imóvel": "Faz. Primavera", "Serviço": "Inexiibilidade Armazém", "Responsável I": "Jamile", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "Aguardando retificação do CAR para entregar junto", "Data inicio projeto": "13/02/2026", "Data de protocolo": "18/02/2026", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "18/02/2026", "Dias de execução": "5", "Prioridade": ""}, {"ID do projeto": "R/2026-5.2", "Mês entrada": "Fevereiro", "Cliente": "Grupo Neis", "Nome Imóvel": "Faz. Primavera", "Serviço": "Licenciamento Cascalheira", "Responsável I": "Natalia", "Status": "Em andamento", "Parecer": "", "Prazo": "", "Observação": "Inicio 24/03/2026", "Data inicio projeto": "10/02/2026", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2026-05-1", "Mês entrada": "Fevereiro", "Cliente": "Grupo Neis", "Nome Imóvel": "Faz. Primavera", "Serviço": "Retificação do CAR", "Responsável I": "Jamile", "Status": "Em andamento", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "10/02/2026", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2026-04", "Mês entrada": "Fevereiro", "Cliente": "Carol Nacruth", "Nome Imóvel": "Armazém Santa Rita da Invernadinha", "Serviço": "Declaração de inexigibilidade", "Responsável I": "Jamile", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "O armazém possuia a LO mas a atividade passou a ser dispensada de licenciamento.", "Data inicio projeto": "18/02/2026", "Data de protocolo": "18/02/2026", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "18/02/2026", "Dias de execução": "0", "Prioridade": ""}, {"ID do projeto": "R/2026-03", "Mês entrada": "Janeiro", "Cliente": "Ana Dalva", "Nome Imóvel": "Faz. Lagoa", "Serviço": "CAI", "Responsável I": "Natalia", "Status": "Não iniciado", "Parecer": "", "Prazo": "", "Observação": "Curso EAD SINAFLOR", "Data inicio projeto": "", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2026-02-1", "Mês entrada": "Janeiro", "Cliente": "Antonio Toniazo", "Nome Imóvel": "Fazenda Ariranha e Torres LD Santa Maria do Ariranha 1", "Serviço": "Retificação de CAR", "Responsável I": "Michele", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "Atualizar para SIGCAR, PF. Verificar deficit de RL desde 2008 Prazo 07/05 - Colocamos no CAR a indicação de doação de área de UC conforme orientação de Vanderley", "Data inicio projeto": "30/01/2026", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "25/03/2026", "Dias de execução": "54", "Prioridade": ""}, {"ID do projeto": "R/2026-02", "Mês entrada": "Janeiro", "Cliente": "Rogério Toniazzo", "Nome Imóvel": "Fazenda Ariranha e Torres LD Santa Maria do Ariranha 2", "Serviço": "Retificação de CAR", "Responsável I": "Michele", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "Atualizar para SIGCAR, PF. Verificar deficit de RL desde 2008. Prazo 07/05 -  Colocamos no CAR a indicação de doação de área de UC conforme orientação de Vanderley", "Data inicio projeto": "30/01/2026", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "25/03/2026", "Dias de execução": "54", "Prioridade": ""}, {"ID do projeto": "R/2026-01", "Mês entrada": "Janeiro", "Cliente": "Semear (Luis Renato)", "Nome Imóvel": "Faz. Pombal e picada", "Serviço": "Declaração de inexibilidade", "Responsável I": "Jamile", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "Entregue", "Data inicio projeto": "26/01/2026", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "26/01/2026", "Dias de execução": "0", "Prioridade": "Baixa"}, {"ID do projeto": "R/2025-63.2", "Mês entrada": "", "Cliente": "Elio Caetano", "Nome Imóvel": "Fazenda Cabeceira Córrego do rego", "Serviço": "Relatório de valoração ambiental - MP", "Responsável I": "Michele", "Status": "Não iniciado", "Parecer": "", "Prazo": "14/03/2026", "Observação": "", "Data inicio projeto": "09/02/2026", "Data de protocolo": "23/02/2026", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2025-63-1", "Mês entrada": "", "Cliente": "Elio Caetano", "Nome Imóvel": "Fazenda Cabeceira Córrego do rego", "Serviço": "RETIFICAÇÃO DO CAR", "Responsável I": "Jamile", "Status": "Concluído", "Parecer": "", "Prazo": "15/02/2026", "Observação": "", "Data inicio projeto": "09/02/2026", "Data de protocolo": "23/02/2026", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2025-63", "Mês entrada": "", "Cliente": "Elio Caetano", "Nome Imóvel": "Fazenda Cabeceira Córrego do rego", "Serviço": "DAI", "Responsável I": "Jamile", "Status": "Protocolado", "Parecer": "", "Prazo": "15/02/2026", "Observação": "", "Data inicio projeto": "09/02/2026", "Data de protocolo": "23/02/2026", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2025-62.2", "Mês entrada": "", "Cliente": "Claúdio Gorgen", "Nome Imóvel": "Faz. Douradinho", "Serviço": "Retificação do CAR", "Responsável I": "Michele", "Status": "Concluído", "Parecer": "", "Prazo": "20/01/2026", "Observação": "Foram 6 laudos elaborados para as 3 propredades, sendo elas: Faz. Encontro das águas/ Faz. Douradinho/ Faz. Parque Beija Flor", "Data inicio projeto": "15/01/2026", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "15/01/2026", "Dias de execução": "0", "Prioridade": "Alta"}, {"ID do projeto": "R/2025-62.2", "Mês entrada": "", "Cliente": "Claúdio Gorgen", "Nome Imóvel": "Encontro das águas", "Serviço": "Retificação do CAR", "Responsável I": "Michele", "Status": "Concluído", "Parecer": "", "Prazo": "20/01/2026", "Observação": "Foram 6 laudos elaborados para as 3 propredades, sendo elas: Faz. Encontro das águas/ Faz. Douradinho/ Faz. Parque Beija Flor", "Data inicio projeto": "15/01/2026", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "15/01/2026", "Dias de execução": "0", "Prioridade": "Alta"}, {"ID do projeto": "R/2025-62.2", "Mês entrada": "", "Cliente": "Claúdio Gorgen", "Nome Imóvel": "Parque Beija Flor", "Serviço": "Retificação do CAR", "Responsável I": "Michele", "Status": "Em andamento", "Parecer": "", "Prazo": "20/01/2026", "Observação": "Foram 6 laudos elaborados para as 3 propredades, sendo elas: Faz. Encontro das águas/ Faz. Douradinho/ Faz. Parque Beija Flor", "Data inicio projeto": "15/01/2026", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": "Alta"}, {"ID do projeto": "R/2025-62.1", "Mês entrada": "", "Cliente": "Claúdio Gorgen", "Nome Imóvel": "Faz. Douradinho", "Serviço": "Laudo ITR", "Responsável I": "Michele", "Status": "Concluído", "Parecer": "", "Prazo": "20/01/2026", "Observação": "Foram 6 laudos elaborados para as 3 propredades, sendo elas: Faz. Encontro das águas/ Faz. Douradinho/ Faz. Parque Beija Flor", "Data inicio projeto": "15/01/2026", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "15/01/2026", "Dias de execução": "0", "Prioridade": "Alta"}, {"ID do projeto": "R/2025-62.1", "Mês entrada": "", "Cliente": "Claúdio Gorgen", "Nome Imóvel": "Encontro das águas", "Serviço": "Laudo ITR", "Responsável I": "Michele", "Status": "Concluído", "Parecer": "", "Prazo": "20/01/2026", "Observação": "Foram 6 laudos elaborados para as 3 propredades, sendo elas: Faz. Encontro das águas/ Faz. Douradinho/ Faz. Parque Beija Flor", "Data inicio projeto": "15/01/2026", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "15/01/2026", "Dias de execução": "0", "Prioridade": "Alta"}, {"ID do projeto": "R/2025-62.1", "Mês entrada": "", "Cliente": "Claúdio Gorgen", "Nome Imóvel": "Parque Beija Flor", "Serviço": "Laudo ITR", "Responsável I": "Michele", "Status": "Concluído", "Parecer": "", "Prazo": "20/01/2026", "Observação": "Foram 6 laudos elaborados para as 3 propredades, sendo elas: Faz. Encontro das águas/ Faz. Douradinho/ Faz. Parque Beija Flor", "Data inicio projeto": "15/01/2026", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "15/01/2026", "Dias de execução": "0", "Prioridade": "Alta"}, {"ID do projeto": "R/2025-61", "Mês entrada": "", "Cliente": "Adriano Mantelli", "Nome Imóvel": "Faz. Campos II", "Serviço": "Relatório PRODES", "Responsável I": "Michele", "Status": "Em andamento", "Parecer": "", "Prazo": "", "Observação": "(deslocamento imagem)", "Data inicio projeto": "15/01/2026", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2025-60", "Mês entrada": "", "Cliente": "Mariana Messias de Jordão", "Nome Imóvel": "Lote 16 P.A. Rio claro", "Serviço": "Relatório de monitoramento", "Responsável I": "Jamile", "Status": "Concluído", "Parecer": "", "Prazo": "12/11/2025", "Observação": "", "Data inicio projeto": "07/11/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "12/11/2025", "Dias de execução": "5", "Prioridade": "Baixa"}, {"ID do projeto": "R/2025-59", "Mês entrada": "", "Cliente": "Thiago Vilela", "Nome Imóvel": "", "Serviço": "DAI", "Responsável I": "Natalia", "Status": "Não iniciado", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2025-58", "Mês entrada": "", "Cliente": "FNG", "Nome Imóvel": "Fazenda Nova Geração Un. Baús", "Serviço": "Laudo de ITR", "Responsável I": "Michele", "Status": "Concluído", "Parecer": "", "Prazo": "12/11/2025", "Observação": "", "Data inicio projeto": "27/10/2025", "Data de protocolo": "13/11/2025", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "13/11/2025", "Dias de execução": "17", "Prioridade": "Baixa"}, {"ID do projeto": "R/2025-57-3", "Mês entrada": "", "Cliente": "Clélia Pertille", "Nome Imóvel": "Faz. Torres do Rio Bonito", "Serviço": "Retificação do CAR", "Responsável I": "Michele", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "12/01/2026", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "17/01/2026", "Dias de execução": "5", "Prioridade": "Baixa"}, {"ID do projeto": "R/2025-57-2", "Mês entrada": "", "Cliente": "Clélia Pertille", "Nome Imóvel": "Faz. Pontal", "Serviço": "Retificação do CAR", "Responsável I": "Michele", "Status": "Não iniciado", "Parecer": "", "Prazo": "", "Observação": "Aguardando permissão do sistema Ipê em fazer o cadastro do Matheus (de menor)", "Data inicio projeto": "12/01/2026", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": "Baixa"}, {"ID do projeto": "R/2025-57-1", "Mês entrada": "", "Cliente": "Clélia Pertille", "Nome Imóvel": "Faz. Bom Jardim Congonhas", "Serviço": "Retificação do CAR", "Responsável I": "Michele", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "12/01/2026", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "17/01/2026", "Dias de execução": "5", "Prioridade": "Baixa"}, {"ID do projeto": "R/2025-56", "Mês entrada": "", "Cliente": "Sergio Barzotto", "Nome Imóvel": "Faz. Pombal e Pombalinho", "Serviço": "Relatório MP", "Responsável I": "Jamile", "Status": "Concluído", "Parecer": "", "Prazo": "13/11/2025", "Observação": "", "Data inicio projeto": "05/11/2025", "Data de protocolo": "11/11/2025", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "11/11/2025", "Dias de execução": "6", "Prioridade": ""}, {"ID do projeto": "R/2025-55", "Mês entrada": "", "Cliente": "Lindolfo Rodrigues Neves", "Nome Imóvel": "Faz. Inhumas, lugar Vale do sonho", "Serviço": "Inexigibilidade", "Responsável I": "Jamile", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "Semear", "Data inicio projeto": "22/10/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "22/10/2025", "Dias de execução": "0", "Prioridade": "Baixa"}, {"ID do projeto": "R/2025-54", "Mês entrada": "", "Cliente": "Ana Lúcia Gorgen", "Nome Imóvel": "", "Serviço": "Inexigibilidade", "Responsável I": "Jamile", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "08/10/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "08/10/2025", "Dias de execução": "0", "Prioridade": ""}, {"ID do projeto": "R/2025-53", "Mês entrada": "", "Cliente": "José Rubens e familia", "Nome Imóvel": "Fazenda Matrinchã", "Serviço": "Laudo de ITR", "Responsável I": "Michele", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "20/09/2025", "Data de protocolo": "13/10/2025", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "13/10/2025", "Dias de execução": "23", "Prioridade": "Baixa"}, {"ID do projeto": "R/2025-52", "Mês entrada": "", "Cliente": "Paulo César (lenha)", "Nome Imóvel": "Assentamento 3 T e Faz. Felicidade", "Serviço": "Inexigibilidade", "Responsável I": "Jamile", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "Area Joice e Adilso", "Data inicio projeto": "12/09/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "14/09/2025", "Dias de execução": "2", "Prioridade": ""}, {"ID do projeto": "R/2025-51", "Mês entrada": "", "Cliente": "Iria Vilela", "Nome Imóvel": "Faz. São Pedro ou Andrade LD. Queixada", "Serviço": "DAI", "Responsável I": "Jamile", "Status": "Em andamento", "Parecer": "", "Prazo": "", "Observação": "DAI indeferida, pois aponta alguns pequenos desmatamentos em áreas de RL para construção de estradas;", "Data inicio projeto": "22/09/2025", "Data de protocolo": "19/01/2026", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": "Média"}, {"ID do projeto": "R/2025-50", "Mês entrada": "", "Cliente": "Mauro Rodrigues / Paulo Gouveia", "Nome Imóvel": "", "Serviço": "Licença cascalheira", "Responsável I": "Natalia", "Status": "Em andamento", "Parecer": "", "Prazo": "", "Observação": "Documentos recebidos 26/02/2026", "Data inicio projeto": "", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": "Baixa"}, {"ID do projeto": "R/2025-49", "Mês entrada": "", "Cliente": "Osvino Sandri", "Nome Imóvel": "", "Serviço": "Plano de manejo valas Ibama", "Responsável I": "Flávia", "Status": "Não iniciado", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": "Média"}, {"ID do projeto": "R/2025-48", "Mês entrada": "", "Cliente": "Grupo Pianezzola", "Nome Imóvel": "Fazenda Caraja", "Serviço": "Fazer CAR", "Responsável I": "Michele", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "Retificar o poligono da reserva legal deixando tudo como", "Data inicio projeto": "", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "26/09/2025", "Dias de execução": "", "Prioridade": "Alta"}, {"ID do projeto": "R/2025-47.1", "Mês entrada": "", "Cliente": "Sindicato UFG", "Nome Imóvel": "Faz. Morro Feio", "Serviço": "Retificar CAR", "Responsável I": "Michele", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "Fazer o CAR e depois o ADA", "Data inicio projeto": "15/01/2026", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "10/02/2026", "Dias de execução": "26", "Prioridade": "Baixa"}, {"ID do projeto": "R/2025-47", "Mês entrada": "", "Cliente": "Sindicato UFG", "Nome Imóvel": "Faz. Morro Feio", "Serviço": "Cadastro ADA", "Responsável I": "Michele", "Status": "Em andamento", "Parecer": "", "Prazo": "", "Observação": "Fazer o CAR e depois o ADA", "Data inicio projeto": "15/01/2026", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": "Baixa"}, {"ID do projeto": "R/2025-46", "Mês entrada": "", "Cliente": "Hercules Pazzinato", "Nome Imóvel": "Faz. Santo Antonio", "Serviço": "Unificar CAR / Licença de agricultura irrigada/ Outorga", "Responsável I": "Michele", "Status": "Em andamento", "Parecer": "", "Prazo": "", "Observação": "Procuração e contrato OK", "Data inicio projeto": "", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": "Média"}, {"ID do projeto": "R/2025-45", "Mês entrada": "", "Cliente": "Silvio Xavier", "Nome Imóvel": "Faz. Pombal São francisco do campo belo", "Serviço": "Declaração de inexibilidade", "Responsável I": "Michele", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "27/08/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "29/08/2025", "Dias de execução": "2", "Prioridade": ""}, {"ID do projeto": "R/2025-44", "Mês entrada": "", "Cliente": "Edimar Rosado", "Nome Imóvel": "-", "Serviço": "Laudo ITR", "Responsável I": "Michele", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "23/06/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "30/06/2025", "Dias de execução": "7", "Prioridade": ""}, {"ID do projeto": "R/2025-43.1", "Mês entrada": "", "Cliente": "Grupo Neis", "Nome Imóvel": "Armazéns primavera", "Serviço": "Registro ambiental", "Responsável I": "Flávia", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "Registro emitido e arquivado na pasta", "Data inicio projeto": "28/09/2025", "Data de protocolo": "17/11/2025", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2025-43", "Mês entrada": "", "Cliente": "Grupo Neis", "Nome Imóvel": "Armazéns Primavera", "Serviço": "Cadastro Renasem; (RT; Armazenador; Beneficiador; Produtor e comercialização)", "Responsável I": "Jamile", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "28/09/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "28/02/2026", "Dias de execução": "153", "Prioridade": ""}, {"ID do projeto": "R/2025-42", "Mês entrada": "", "Cliente": "Espolio Jorge Dal Ros", "Nome Imóvel": "Faz. Campolina", "Serviço": "Retificação CAR", "Responsável I": "Jamile", "Status": "Não iniciado", "Parecer": "", "Prazo": "", "Observação": "FAzer o redesenho da cobertura do solo tirando áreas que ele desmatou da RL", "Data inicio projeto": "", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": "Baixa"}, {"ID do projeto": "R/2025-41", "Mês entrada": "", "Cliente": "Claudio Gorgen", "Nome Imóvel": "Faz. Entre rios", "Serviço": "Laudo ITR", "Responsável I": "Michele", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "28/07/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "04/08/2025", "Dias de execução": "7", "Prioridade": ""}, {"ID do projeto": "R/2025-40", "Mês entrada": "", "Cliente": "Sindicato UFG", "Nome Imóvel": "Faz. Morro Feio", "Serviço": "Laudo ITR", "Responsável I": "Michele", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "31/07/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "04/08/2025", "Dias de execução": "4", "Prioridade": ""}, {"ID do projeto": "R/2025-39", "Mês entrada": "", "Cliente": "Emilce Souza Lima", "Nome Imóvel": "Sitio Ambrosina", "Serviço": "Retificar CAR", "Responsável I": "Jamile", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "Vilson desenhando as coberturas de solo;", "Data inicio projeto": "15/07/2025", "Data de protocolo": "10/10/2025", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "11/10/2025", "Dias de execução": "88", "Prioridade": "Baixa"}, {"ID do projeto": "R/2025-38", "Mês entrada": "", "Cliente": "Cleide Souza Lima Borges", "Nome Imóvel": "Sitio Aroeira", "Serviço": "Retificar CAR", "Responsável I": "Jamile", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "Vilson desenhando as coberturas de solo;", "Data inicio projeto": "15/07/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "20/01/2026", "Dias de execução": "189", "Prioridade": "Baixa"}, {"ID do projeto": "R/2025-37.16", "Mês entrada": "", "Cliente": "Marcelo Gobbi", "Nome Imóvel": "", "Serviço": "Retificação CAR", "Responsável I": "", "Status": "Não iniciado", "Parecer": "", "Prazo": "", "Observação": "Agropecuária GP — Faz. Boa Vista | Matrícula: 56.997 | Responsável: Renata", "Data inicio projeto": "17/09/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2025-37.15", "Mês entrada": "", "Cliente": "Marcelo Gobbi", "Nome Imóvel": "", "Serviço": "Retificação CAR", "Responsável I": "", "Status": "Não iniciado", "Parecer": "", "Prazo": "", "Observação": "Agropecuária GP — Faz. Boa Vista | Matrícula: 56.943 | Responsável: Renata", "Data inicio projeto": "17/09/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2025-37.14", "Mês entrada": "", "Cliente": "Marcelo Gobbi", "Nome Imóvel": "", "Serviço": "Retificação CAR", "Responsável I": "", "Status": "Não iniciado", "Parecer": "", "Prazo": "", "Observação": "Agropecuária GP — Faz. Boa Vista | Matrícula: 57.067 | Responsável: Renata", "Data inicio projeto": "17/09/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2025-37.13", "Mês entrada": "", "Cliente": "Marcelo Gobbi", "Nome Imóvel": "", "Serviço": "Retificação CAR", "Responsável I": "", "Status": "Não iniciado", "Parecer": "", "Prazo": "", "Observação": "Agropecuária GP — Faz. Boa Vista | Matrícula: 56.996 | Responsável: Renata", "Data inicio projeto": "17/09/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2025-37.12", "Mês entrada": "", "Cliente": "Marcelo Gobbi", "Nome Imóvel": "", "Serviço": "Retificação CAR", "Responsável I": "Jamile", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "Agropecuária Gobbi — Paraíso | Matrícula: 61.653 | Responsável: Delmir | Município: Jataí", "Data inicio projeto": "17/09/2025", "Data de protocolo": "18/11/2026", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2025-37.11", "Mês entrada": "", "Cliente": "Marcelo Gobbi", "Nome Imóvel": "", "Serviço": "Retificação CAR", "Responsável I": "", "Status": "Não iniciado", "Parecer": "", "Prazo": "", "Observação": "Agropecuária G3 — Natália | Matrículas: 24.989 e 24.297 (unificada: 73.068) | Responsável: Marcelo | Município: Jataí", "Data inicio projeto": "17/09/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2025-37.10", "Mês entrada": "", "Cliente": "Marcelo Gobbi", "Nome Imóvel": "", "Serviço": "Retificação CAR", "Responsável I": "", "Status": "Não iniciado", "Parecer": "", "Prazo": "", "Observação": "Agropecuária G3 — Natália II | Matrículas: 26.582 e 34.197 | Responsável: Marcelo | Município: Jataí", "Data inicio projeto": "17/09/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2025-37.9", "Mês entrada": "", "Cliente": "Marcelo Gobbi", "Nome Imóvel": "", "Serviço": "Retificação CAR", "Responsável I": "", "Status": "Não iniciado", "Parecer": "", "Prazo": "", "Observação": "Agropecuária G3 — Jaraguá | Matrícula: 5.327 | Responsável: Marcelo | Município: Serranópolis", "Data inicio projeto": "17/09/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2025-37.8", "Mês entrada": "", "Cliente": "Marcelo Gobbi", "Nome Imóvel": "", "Serviço": "Retificação CAR", "Responsável I": "Michele", "Status": "Em andamento", "Parecer": "", "Prazo": "", "Observação": "Agropecuária G3 — Ariranha, Furnas e Torres Parte 2 | Matrícula: 71.602 | Responsável: Marcelo (conforme contrato social) | Município: Jataí", "Data inicio projeto": "17/09/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2025-37.7", "Mês entrada": "", "Cliente": "Marcelo Gobbi", "Nome Imóvel": "", "Serviço": "Retificação CAR", "Responsável I": "", "Status": "Não iniciado", "Parecer": "", "Prazo": "", "Observação": "Agropecuária G3 — Reserva da Ariranha | Matrícula: 5.180 | Responsável: Delmir | Município: Serranópolis", "Data inicio projeto": "17/09/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2025-37.6", "Mês entrada": "", "Cliente": "Marcelo Gobbi", "Nome Imóvel": "", "Serviço": "Retificação CAR", "Responsável I": "", "Status": "Não iniciado", "Parecer": "", "Prazo": "", "Observação": "Agropecuária G3 — Natália | Matrícula: 14.283 (unificada: 73.577) | Responsável: Delmir | Município: Jataí", "Data inicio projeto": "17/09/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2025-37.5", "Mês entrada": "", "Cliente": "Marcelo Gobbi", "Nome Imóvel": "", "Serviço": "Retificação CAR", "Responsável I": "", "Status": "Não iniciado", "Parecer": "", "Prazo": "", "Observação": "Agropecuária G3 — Ariranha Potrich | Matrícula: 23.033 | Responsável: Delmir | Município: Jataí", "Data inicio projeto": "17/09/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2025-37.4", "Mês entrada": "", "Cliente": "Marcelo Gobbi", "Nome Imóvel": "", "Serviço": "Retificação CAR", "Responsável I": "Michele", "Status": "Em andamento", "Parecer": "", "Prazo": "", "Observação": "Agropecuária GP — Ariranha, Furnas e Torres Parte 1 | Matrícula: 71.601 | Responsável: Delmir | Município: Jataí", "Data inicio projeto": "17/09/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2025-37.3", "Mês entrada": "", "Cliente": "Marcelo Gobbi", "Nome Imóvel": "", "Serviço": "Retificação CAR", "Responsável I": "", "Status": "Não iniciado", "Parecer": "", "Prazo": "", "Observação": "Agropecuária CG — Fazenda Paraíso | Matrícula: 61.674 | Responsável: Cláudia | Município: Jataí", "Data inicio projeto": "17/09/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2025-37.2", "Mês entrada": "", "Cliente": "Marcelo Gobbi", "Nome Imóvel": "", "Serviço": "Retificação CAR", "Responsável I": "", "Status": "Não iniciado", "Parecer": "", "Prazo": "", "Observação": "Agropecuária CG — Fazenda Paraíso | Matrícula: 61.745 | Responsável: Cláudia | Município: Jataí", "Data inicio projeto": "17/09/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2025-37.1", "Mês entrada": "", "Cliente": "Marcelo Gobbi", "Nome Imóvel": "", "Serviço": "Retificação CAR", "Responsável I": "", "Status": "Não iniciado", "Parecer": "", "Prazo": "", "Observação": "Agropecuária CG — Fazenda Amaro | Matrícula: 70.869 | Responsável: Cláudia | Município: Jataí", "Data inicio projeto": "17/09/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2025-37", "Mês entrada": "", "Cliente": "Marcelo Gobbi", "Nome Imóvel": "", "Serviço": "Retificação CAR", "Responsável I": "", "Status": "Não iniciado", "Parecer": "", "Prazo": "", "Observação": "Agropecuária GP — Faz. Boa Vista | Matrícula: 56.997 | Responsável: Renata", "Data inicio projeto": "17/09/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": "Alta"}, {"ID do projeto": "R/2025-36", "Mês entrada": "", "Cliente": "Sadi", "Nome Imóvel": "Faz. São José", "Serviço": "DAI", "Responsável I": "Michele", "Status": "Notificado", "Parecer": "", "Prazo": "25/03/2026", "Observação": "Notificação MP 2026001625616 com as 5 pendências exigidas (PRAD, DAI estadual, processo/TCA, manifestação técnica com ART e posicionamento sobre TAC)", "Data inicio projeto": "", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": "Alta"}, {"ID do projeto": "R/2025-35", "Mês entrada": "", "Cliente": "Elenice Souza Lima", "Nome Imóvel": "Faz. inhumas Campo belo", "Serviço": "PRAD", "Responsável I": "Flávia", "Status": "Concluído", "Parecer": "", "Prazo": "24/12/2025", "Observação": "Averbação do TCRA realizado e protocolado no IBAMA", "Data inicio projeto": "20/06/2025", "Data de protocolo": "18/09/2025", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "10/03/2026", "Dias de execução": "263", "Prioridade": ""}, {"ID do projeto": "R/2025-34", "Mês entrada": "", "Cliente": "Hércules Pazinatto", "Nome Imóvel": "-", "Serviço": "Declaração de inexigibilidade corte exótica", "Responsável I": "Michele", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "11/06/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "11/06/2025", "Dias de execução": "0", "Prioridade": ""}, {"ID do projeto": "R/2025-33", "Mês entrada": "", "Cliente": "Salatiel Gregório", "Nome Imóvel": "-", "Serviço": "Relatório ambiental", "Responsável I": "Jamile", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2025-32", "Mês entrada": "", "Cliente": "Adalberto Berni Alves", "Nome Imóvel": "Faz. Giacometti", "Serviço": "Retificação CAR", "Responsável I": "Jamile", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "Passar Vilson fazer a delimitação", "Data inicio projeto": "12/06/2025", "Data de protocolo": "02/11/2025", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "02/11/2025", "Dias de execução": "143", "Prioridade": "Baixa"}, {"ID do projeto": "R/2025-31", "Mês entrada": "", "Cliente": "Grazi Dias", "Nome Imóvel": "Haras", "Serviço": "Inscrição CAR / Relatório acesso área", "Responsável I": "Flávia", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "Análise do loteamento;Análise temporal; Corte de árvores  isoladas;", "Data inicio projeto": "20/05/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "04/08/2025", "Dias de execução": "76", "Prioridade": ""}, {"ID do projeto": "R/2025-30", "Mês entrada": "", "Cliente": "Leny Carvalho Lima", "Nome Imóvel": "Faz. Boa vista do rio claro", "Serviço": "Relatório MP", "Responsável I": "Michele", "Status": "Protocolado", "Parecer": "", "Prazo": "", "Observação": "Relatório sobre área que pegou fogo e acompanhamento do PRAD e relatório de monitoramento;", "Data inicio projeto": "20/05/2025", "Data de protocolo": "31/05/2025", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "31/05/2025", "Dias de execução": "11", "Prioridade": "Média"}, {"ID do projeto": "R/2025-29", "Mês entrada": "", "Cliente": "Warley Alexandre Carvalho", "Nome Imóvel": "-", "Serviço": "Declaração de inexigibilidade", "Responsável I": "Jamile", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "20/05/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "20/05/2025", "Dias de execução": "0", "Prioridade": ""}, {"ID do projeto": "R/2025-28", "Mês entrada": "", "Cliente": "Matheus Malluf", "Nome Imóvel": "-", "Serviço": "Declaração de inexigibilidade", "Responsável I": "Jamile", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "20/05/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "21/05/2025", "Dias de execução": "1", "Prioridade": ""}, {"ID do projeto": "R/2025-27", "Mês entrada": "", "Cliente": "Bibiano Zanuzzi", "Nome Imóvel": "Faz. Boa vista da Felicidade", "Serviço": "Relatório MP", "Responsável I": "Michele", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "13/05/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "05/06/2025", "Dias de execução": "23", "Prioridade": ""}, {"ID do projeto": "R/2025-26", "Mês entrada": "", "Cliente": "Marcos Ribeiro", "Nome Imóvel": "-", "Serviço": "Declaração de Inexigibilidade", "Responsável I": "Jamile", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "30/04/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "30/04/2025", "Dias de execução": "0", "Prioridade": ""}, {"ID do projeto": "R/2025-25", "Mês entrada": "", "Cliente": "Valdenon", "Nome Imóvel": "-", "Serviço": "Declaração de inexibilidade", "Responsável I": "Jamile", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "24/04/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "25/04/2025", "Dias de execução": "1", "Prioridade": ""}, {"ID do projeto": "R/2025-24.5", "Mês entrada": "", "Cliente": "Ludmilla Gouveia", "Nome Imóvel": "Faz. São Domingos", "Serviço": "Regularização por meio do CAR/PRA", "Responsável I": "", "Status": "Não iniciado", "Parecer": "", "Prazo": "30/09/2028", "Observação": "Condicionante 5 — Sol. 11133/2025 (SEMAD/GO). Atendimento obrigatório único até o vencimento da licença.", "Data inicio projeto": "", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2025-24.4", "Mês entrada": "", "Cliente": "Ludmilla Gouveia", "Nome Imóvel": "Faz. São Domingos", "Serviço": "Licenciamento Ambiental Corretivo — Atividade Y1.9 (Agricultura de Sequeiro e/ou Irrigada)", "Responsável I": "Jamile", "Status": "Concluído", "Parecer": "", "Prazo": "30/12/2025", "Observação": "Registro emitido e salvo na pasta. Enviar ao cliente junto com material orientativa sobre as condicionantes.", "Data inicio projeto": "", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2025-24.3", "Mês entrada": "", "Cliente": "Ludmilla Gouveia", "Nome Imóvel": "Faz. São Domingos", "Serviço": "Licenciamento Ambiental Corretivo — Atividade Y1.2 (Pecuária Extensiva e Semi Extensiva)", "Responsável I": "Jamile", "Status": "Concluído", "Parecer": "", "Prazo": "30/12/2025", "Observação": "Registro emitido e salvo na pasta. Enviar ao cliente junto com material orientativa sobre as condicionantes.", "Data inicio projeto": "", "Data de protocolo": "16/12/2025", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2025-24.2", "Mês entrada": "", "Cliente": "Ludmilla Gouveia", "Nome Imóvel": "Faz. São Domingos", "Serviço": "Promover a Regularização da Outorga para Uso da Água", "Responsável I": "Flávia", "Status": "Concluído", "Parecer": "", "Prazo": "01/10/2026", "Observação": "Condicionante 2 — Sol. 11133/2025 (SEMAD/GO). Documentação apresentada.", "Data inicio projeto": "", "Data de protocolo": "27/11/2025", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2025-24.1", "Mês entrada": "", "Cliente": "Ludmilla Gouveia", "Nome Imóvel": "Faz. São Domingos", "Serviço": "Apresentar Outorga de Direito de Uso da Água", "Responsável I": "Flávia", "Status": "Concluído", "Parecer": "", "Prazo": "01/10/2026", "Observação": "Condicionante 1 — Sol. 11133/2025 (SEMAD/GO). Documentação apresentada.", "Data inicio projeto": "", "Data de protocolo": "27/11/2025", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "22/12/2025", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2025-24", "Mês entrada": "", "Cliente": "Ludmilla Gouveia", "Nome Imóvel": "Faz. São domingos", "Serviço": "DAI", "Responsável I": "Jamile", "Status": "Em monitoramento", "Parecer": "", "Prazo": "", "Observação": "TCA assinado 01/10/2025", "Data inicio projeto": "22/04/2025", "Data de protocolo": "30/05/2025", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": "Alta"}, {"ID do projeto": "R/2025-22", "Mês entrada": "", "Cliente": "Caroline e Diego", "Nome Imóvel": "DAI", "Serviço": "Faz. Pombalinho", "Responsável I": "Jamile", "Status": "Em andamento", "Parecer": "", "Prazo": "11/03/2026", "Observação": "Dilação prazo MP 30/08 / Notificação do MP no dia 11/02/2026 solicitando esclarecimentos sobre a DAI.", "Data inicio projeto": "22/04/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": "Alta"}, {"ID do projeto": "R/2025-21", "Mês entrada": "", "Cliente": "Renata Gobbi", "Nome Imóvel": "-", "Serviço": "Retificação CAR", "Responsável I": "Michele", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "07/04/2025", "Data de protocolo": "08/07/2025", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "07/08/2025", "Dias de execução": "122", "Prioridade": "Média"}, {"ID do projeto": "R/2025-20", "Mês entrada": "", "Cliente": "Márcio Almança", "Nome Imóvel": "Faz. Torres", "Serviço": "Relatório MP", "Responsável I": "Michele", "Status": "Em andamento", "Parecer": "", "Prazo": "10/03/2026", "Observação": "Notificação 2026001625616 recebida em 23/02/2026. MP solicita: a) medidas para aprovação do PRAD (Reserva Legal - Faz. Bonsucesso/São José, mat. 31.901); b) confirmação da DAI e deferimento pelo órgão estadual (desmatamento de 18,30 ha + 3,65 ha em RL); c) cópia do processo administrativo da DAI e eventual TCA; d) manifestação técnica com ART atestando cumprimento das obrigações; e) manifestação sobre interesse em TAC. Prazo: 30 dias até 10/03/2026. Protocolo via https://mpgo.mp.br/protocolo/chave/index - chave 731D25.", "Data inicio projeto": "10/04/2025", "Data de protocolo": "04/08/2025", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2025-19.5", "Mês entrada": "", "Cliente": "Elenice Souza Lima", "Nome Imóvel": "Faz. Inhumas", "Serviço": "Licenciamento Ambiental Corretivo — Atividade Y1.9 (Agricultura de Sequeiro e/ou Irrigada)", "Responsável I": "Jamile", "Status": "Concluído", "Parecer": "", "Prazo": "22/12/2026", "Observação": "Condicionante 3 — Sol. 10745/2025 (SEMAD/GO). Documentação apresentada. Atividade em desenvolvimento sem licença/registro. Prazo original: 90 dias.", "Data inicio projeto": "20/03/2025", "Data de protocolo": "17/12/2025", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "17/12/2025", "Dias de execução": "272", "Prioridade": ""}, {"ID do projeto": "R/2025-19.4", "Mês entrada": "", "Cliente": "Elenice Souza Lima", "Nome Imóvel": "Faz. Inhumas", "Serviço": "Promover a Regularização da Outorga para Uso da Água", "Responsável I": "Flávia", "Status": "Em andamento", "Parecer": "", "Prazo": "22/09/2026", "Observação": "Condicionante 2 — Sol. 10745/2025 (SEMAD/GO). Atendimento obrigatório único com prazo específico.", "Data inicio projeto": "", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2025-19.3", "Mês entrada": "", "Cliente": "Elenice Souza Lima", "Nome Imóvel": "Faz. Inhumas", "Serviço": "Apresentar Outorga de Direito de Uso da Água - Barragem 2", "Responsável I": "Flávia", "Status": "Em andamento", "Parecer": "", "Prazo": "22/09/2026", "Observação": "Condicionante 1 — Sol. 10745/2025 (SEMAD/GO). Atendimento obrigatório único com prazo específico.", "Data inicio projeto": "", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2025-19.2", "Mês entrada": "", "Cliente": "Elenice Souza Lima", "Nome Imóvel": "Faz. Inhumas", "Serviço": "Apresentar Outorga de Direito de Uso da Água - Barragem 1", "Responsável I": "Flávia", "Status": "Em andamento", "Parecer": "", "Prazo": "22/09/2026", "Observação": "Condicionante 1 — Sol. 10745/2025 (SEMAD/GO). Atendimento obrigatório único com prazo específico.", "Data inicio projeto": "", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2025-19.1", "Mês entrada": "", "Cliente": "Elenice Souza Lima", "Nome Imóvel": "Faz. Inhumas", "Serviço": "Apresentar Outorga de Direito de Uso da Água - Poço", "Responsável I": "Flávia", "Status": "Concluído", "Parecer": "", "Prazo": "22/09/2026", "Observação": "Condicionante 1 — Sol. 10745/2025 (SEMAD/GO). Atendimento obrigatório único com prazo específico.", "Data inicio projeto": "", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2025-19", "Mês entrada": "", "Cliente": "Elenice Souza Lima", "Nome Imóvel": "Faz. Inhumas", "Serviço": "DAI e retificação CAR", "Responsável I": "Jamile", "Status": "Em monitoramento", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "20/03/2025", "Data de protocolo": "05/05/2025", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2025-18", "Mês entrada": "", "Cliente": "Anísio Carvalho", "Nome Imóvel": "Faz. Lagoa", "Serviço": "Retificação CAR - alteração titulo para CNPJ", "Responsável I": "Jamile", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "01/02/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2025-17", "Mês entrada": "", "Cliente": "Rogério Pianezzola", "Nome Imóvel": "Chacára N. S. Aparecida", "Serviço": "Retificação CAR - alteração titulo", "Responsável I": "Jamile", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "01/02/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2025-16", "Mês entrada": "", "Cliente": "Fernando Mantelli", "Nome Imóvel": "Rancho Caçu", "Serviço": "Declaração APP", "Responsável I": "Jamile", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "01/02/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2025-15.1", "Mês entrada": "", "Cliente": "Elmar Guimarães", "Nome Imóvel": "Faz. São Pedro", "Serviço": "Solicitação Licença supressão inferior 2 ha;", "Responsável I": "Jamile", "Status": "Protocolado", "Parecer": "", "Prazo": "", "Observação": "CORRIGIR PENDÊNCIA - Corrigido", "Data inicio projeto": "13/10/2025", "Data de protocolo": "28/01/2026", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": "Média"}, {"ID do projeto": "R/2025-15", "Mês entrada": "", "Cliente": "Elmar Guimarães", "Nome Imóvel": "Faz. São Pedro", "Serviço": "DAI - Regularização ambiental", "Responsável I": "Jamile", "Status": "Em monitoramento", "Parecer": "", "Prazo": "", "Observação": "Assinar TCA - ok", "Data inicio projeto": "14/02/2025", "Data de protocolo": "22/04/2025", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": "Alta"}, {"ID do projeto": "R/2025-13", "Mês entrada": "", "Cliente": "Adenilton", "Nome Imóvel": "", "Serviço": "Declaração de inexibilidade", "Responsável I": "Jamile", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "01/02/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2025-12.2", "Mês entrada": "", "Cliente": "Adriano Xavier", "Nome Imóvel": "Fazenda Fé Vista alegre", "Serviço": "Licença de Agricultura", "Responsável I": "Jamile", "Status": "Em andamento", "Parecer": "", "Prazo": "03/02/2026", "Observação": "Protocolo apresentado DAI/ Carta pendência recebida no dia 09/03/2026;", "Data inicio projeto": "26/01/2026", "Data de protocolo": "03/02/2026", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2025-12.1", "Mês entrada": "", "Cliente": "Adriano Xavier", "Nome Imóvel": "Faz. Fé Vista Alegre", "Serviço": "Retificação do CAR", "Responsável I": "Michele", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "Processo deferido / CAR retificado acrescentando os 6 ha que foram adquiridos", "Data inicio projeto": "01/02/2025", "Data de protocolo": "16/09/2025", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "03/11/2025", "Dias de execução": "275", "Prioridade": ""}, {"ID do projeto": "R/2025-12", "Mês entrada": "", "Cliente": "Adriano Xavier", "Nome Imóvel": "Faz. Fé Vista Alegre", "Serviço": "DAI", "Responsável I": "Michele", "Status": "Em monitoramento", "Parecer": "", "Prazo": "03/02/2026", "Observação": "Processo deferido / CAR retificado acrescentando os 6 ha que foram adquiridos", "Data inicio projeto": "01/02/2025", "Data de protocolo": "16/09/2025", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "03/11/2025", "Dias de execução": "275", "Prioridade": ""}, {"ID do projeto": "R/2025-11", "Mês entrada": "", "Cliente": "Marcos Neis", "Nome Imóvel": "Faz. Primavera", "Serviço": "Inexigibilidade Armazém", "Responsável I": "Jamile", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "05/02/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "06/02/2025", "Dias de execução": "1", "Prioridade": ""}, {"ID do projeto": "R/2025-10", "Mês entrada": "", "Cliente": "Lázaro Onício", "Nome Imóvel": "", "Serviço": "Declaração Inexigibilidade", "Responsável I": "Jamile", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "01/02/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "02/02/2025", "Dias de execução": "1", "Prioridade": ""}, {"ID do projeto": "R/2025-09", "Mês entrada": "", "Cliente": "Luiz Renato Cadore", "Nome Imóvel": "Faz. Jaraguá", "Serviço": "Laudo ITR", "Responsável I": "Michele", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "03/02/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": "Baixa"}, {"ID do projeto": "R/2025-03", "Mês entrada": "", "Cliente": "Elissandro Cadore", "Nome Imóvel": "Faz. Jaú", "Serviço": "Laudo ITR", "Responsável I": "Michele", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "12/01/2026", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "24/01/2025", "Dias de execução": "-353", "Prioridade": ""}, {"ID do projeto": "R/2025-2", "Mês entrada": "", "Cliente": "Osvino Sandri", "Nome Imóvel": "Faz. São Pedro e Campos Elisios", "Serviço": "Relatório ambiental - MP", "Responsável I": "Flávia", "Status": "Notificado", "Parecer": "", "Prazo": "17/04/2026", "Observação": "Notificação do MP recebida no dia 19/03/2026", "Data inicio projeto": "", "Data de protocolo": "02/07/2025", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2025-01.1", "Mês entrada": "", "Cliente": "Agrifarm", "Nome Imóvel": "Faz. Rio verdinho - Monte alegre", "Serviço": "Outorga poço", "Responsável I": "Flávia", "Status": "Em andamento", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "05/05/2025", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": "Baixa"}, {"ID do projeto": "R/2025-01", "Mês entrada": "", "Cliente": "Agrifarm", "Nome Imóvel": "Faz. Rio verdinho - Monte alegre", "Serviço": "Licença compostagem /  Licença agricultura", "Responsável I": "Natalia", "Status": "Em andamento", "Parecer": "Pendências", "Prazo": "19/07/2026", "Observação": "Notificação de pendências emitida em 19/03/2026. 120 dias para cumprimento.", "Data inicio projeto": "05/05/2025", "Data de protocolo": "07/01/2026", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": "Baixa"}, {"ID do projeto": "R/2024-14", "Mês entrada": "", "Cliente": "Ronyse e Victor", "Nome Imóvel": "Faz. Marcelina", "Serviço": "DAI", "Responsável I": "Jamile", "Status": "Em monitoramento", "Parecer": "", "Prazo": "29/09/2025", "Observação": "Monitorar prazo TCACM/ DAI DEFERIDA 02/12/2025;", "Data inicio projeto": "17/02/2025", "Data de protocolo": "01/04/2025", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": "Alta"}, {"ID do projeto": "R/2024-12", "Mês entrada": "", "Cliente": "Romeu Maggioni", "Nome Imóvel": "Várias propriedades", "Serviço": "Licença agricultura / DAI", "Responsável I": "Jamile", "Status": "Notificado", "Parecer": "", "Prazo": "", "Observação": "DAI de uma propriedade de 4 ha protocolada os outros imóveis possuem passivos ambientais impedindo a continuidade da solicitação das licenças de agricultura; DAI indeferida (certidão de inteiro teor desatualizada, consta desmatamento em RL);", "Data inicio projeto": "", "Data de protocolo": "25/11/2025", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2024-11", "Mês entrada": "", "Cliente": "Fábio Fagundes", "Nome Imóvel": "Faz. Boa vista do Rio Claro", "Serviço": "Dispensa outorga captação superficial", "Responsável I": "Flávia", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "09/01/2024", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "21/06/2024", "Dias de execução": "164", "Prioridade": ""}, {"ID do projeto": "R/2024-10", "Mês entrada": "", "Cliente": "Ana Dalva", "Nome Imóvel": "Faz. Lagoa", "Serviço": "DAI", "Responsável I": "Jamile", "Status": "Em monitoramento", "Parecer": "", "Prazo": "01/03/2026", "Observação": "Monitorar cumprimento TCA", "Data inicio projeto": "", "Data de protocolo": "05/05/2025", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2024-09", "Mês entrada": "", "Cliente": "Sadi / Rudimar Palharini", "Nome Imóvel": "Faz. São José", "Serviço": "PRAD", "Responsável I": "Michele", "Status": "Protocolado", "Parecer": "", "Prazo": "", "Observação": "- Aguardando cancelamento da SEMMA de Jataí. - Solicitaram DAI e PRAD: agendar reunião com secretário.", "Data inicio projeto": "", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "R/2024-06", "Mês entrada": "", "Cliente": "Geraldo Zanuzzi", "Nome Imóvel": "Faz. Ipanema", "Serviço": "Licença CAI", "Responsável I": "Jamile", "Status": "Em andamento", "Parecer": "", "Prazo": "", "Observação": "Muitos itens que podem intereferir na emissão da licença. Árvores secas, área proposta como compensação não está integralmente preservada.", "Data inicio projeto": "", "Data de protocolo": "28/01/2026", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": "Alta"}, {"ID do projeto": "R/2024-05", "Mês entrada": "", "Cliente": "Willians Malluf", "Nome Imóvel": "Faz. Roseira", "Serviço": "DAI / Regularização de barragens", "Responsável I": "Jamile", "Status": "Notificado", "Parecer": "", "Prazo": "28/03/2026", "Observação": "Fazer DURH cancelada; Aguardando data do MP para reunião; Carta de pendência do processo da SEMMA.\n- NOTIFICAÇÃO MP-GO: (1) esclarecer se a DAI foi formalizada e aprovada pelo órgão ambiental estadual; (2) apresentar cópia integral do procedimento administrativo originado da DAI e do eventual TCA; (3) apresentar manifestação formal assinada por profissional habilitado com ART, indicando se as obrigações perante o órgão ambiental foram cumpridas; (4) manifestar interesse em celebrar TAC para resolução extrajudicial. A resposta deve ser enviada pelo Protocolo Eletrônico do MPGO (chave: 4D5B7E) até 25/05/2026. Inércia resultará em medidas judiciais e extrajudiciais.\nOficio MP solicitando dilação de prazo 27/03/2026", "Data inicio projeto": "", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": "Média"}, {"ID do projeto": "R/2024-04.2", "Mês entrada": "", "Cliente": "Ronyse e Victor", "Nome Imóvel": "Imaculada conceição", "Serviço": "Retificação CAR", "Responsável I": "Jamile", "Status": "Em andamento", "Parecer": "", "Prazo": "", "Observação": "Alterar a área de reserva legal tirando os vazios de remanescente. Tirar um ponto próximo a sede delimitado como nascente e APP;", "Data inicio projeto": "29/01/2026", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": "Média"}, {"ID do projeto": "R/2025-14", "Mês entrada": "", "Cliente": "Victor e Ronyse", "Nome Imóvel": "Faz. Marcelina", "Serviço": "DAI - Regularização ambiental", "Responsável I": "Jamile", "Status": "Protocolado", "Parecer": "", "Prazo": "29/09/2025", "Observação": "Monitorar prazo TCACM", "Data inicio projeto": "17/02/2025", "Data de protocolo": "01/04/2025", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": "Alta"}, {"ID do projeto": "R/2024-03", "Mês entrada": "", "Cliente": "Jalim Eloi", "Nome Imóvel": "Faz. Santa Maria", "Serviço": "DAI e retificação CAR", "Responsável I": "Jamile", "Status": "Aguardando ass. TCA", "Parecer": "", "Prazo": "28/02/2026", "Observação": "Processo indeferido. Apresentar RL averbada para validar que não há sobreposição com área que será compensada. ANÁLISE DA DAI REALIZADA EM 60 DIAS. Novo protocolo DAI realizado em 18/07.\nRelatório caso na pasta; Notificado pelo MP sobre a autodenúncia no dia 02/02/2026 prazo até dia 17/02/2026.\nAguardando assinatura TCA 10/03/2026", "Data inicio projeto": "", "Data de protocolo": "18/02/2026", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": "Média"}, {"ID do projeto": "R/2024-2", "Mês entrada": "", "Cliente": "Anisio Santos Carvalho", "Nome Imóvel": "Faz. Lagoa Perolândia", "Serviço": "PRAD (execução e relatórios monitoramento)", "Responsável I": "Jamile", "Status": "Protocolado", "Parecer": "", "Prazo": "01/12/2025", "Observação": "Retorno SEMAD sobre PRAD x DAI. Elaborar relatório da situação atual  (proposição de isolamento da área para novo plantio; justificar presença do javali);\nRelatório entregue informando a situação da área isolada e propor o replantio", "Data inicio projeto": "", "Data de protocolo": "23/12/2025", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": "Baixa"}, {"ID do projeto": "R/2023-1", "Mês entrada": "", "Cliente": "Maurenito (João Paulo Camozzi)", "Nome Imóvel": "", "Serviço": "ASV Conversão uso do solo", "Responsável I": "Michele", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "", "Data de protocolo": "23/04/2025", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "05/02/2026", "Dias de execução": "", "Prioridade": "Baixa"}, {"ID do projeto": "R/2026-31", "Mês entrada": "Março", "Cliente": "Willian (Neiva)", "Nome Imóvel": "Faz. Pombal l.d Canavial", "Serviço": "Declaração de inexibilidade", "Responsável I": "Gabriel", "Status": "Concluído", "Parecer": "", "Prazo": "18/03/2026", "Observação": "", "Data inicio projeto": "18/03/2026", "Data de protocolo": "18/03/2026", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "18/03/2026", "Dias de execução": "0", "Prioridade": ""}, {"ID do projeto": "R/2026-30", "Mês entrada": "Março", "Cliente": "Hugo Mendonça", "Nome Imóvel": "Parte do lote 178 - Faz. Piranhinha", "Serviço": "Retificação CAR", "Responsável I": "Jamile", "Status": "Não iniciado", "Parecer": "", "Prazo": "", "Observação": "", "Data inicio projeto": "30/03/2026", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "", "Dias de execução": "", "Prioridade": ""}, {"ID do projeto": "", "Mês entrada": "", "Cliente": "Ronyse e Victor", "Nome Imóvel": "", "Serviço": "Relatório Campos de murundus", "Responsável I": "Jamile", "Status": "Concluído", "Parecer": "", "Prazo": "", "Observação": "Descaracterização deferida", "Data inicio projeto": "25/06/2024", "Data de protocolo": "", "Dias de protocolos": "", "Dias em andamento": "", "Data conclusão": "02/02/2025", "Dias de execução": "222", "Prioridade": ""}];
+
+// Estado global
+let projects = [];
+let filtered = [];
+let filterStatusVal = '';
+let filterRespVal = '';
+let filterPrioVal = '';
+let sortKey = '';
+let sortDir = 1;
+let editingId = null;
+let detailId = null;
+let prazoMax = 9999;
+
+// Timer
+let timerInt = null, timerSecs = 0, timerRunning = false;
+let timerProjId = '', timerStart_ = null;
+let timerLog = [];
+
+// Docs
+let docs = [];
+
+// Firebase refs (available after firebase-ready)
+let db, colRef, timerColRef, docsColRef;
+
+// ================================================================
+// FIREBASE INIT
+// ================================================================
+window.addEventListener('firebase-ready', () => {
+  db = window._db;
+  colRef = window._col('projects');
+  timerColRef = window._col('timer_log');
+  docsColRef = window._col('documents');
+
+  setSyncStatus('syncing', 'Conectando...');
+
+  // Hide loading, show login
+  document.getElementById('loading-screen').style.display = 'none';
+  document.getElementById('login-screen').style.display = 'flex';
+  document.getElementById('login-pwd').focus();
+});
+
+// Fallback: if Firebase config not set, show helpful message
+setTimeout(() => {
+  if (!window._firebaseReady) {
+    document.getElementById('loading-screen').innerHTML = `
+      <div style="text-align:center;max-width:500px;padding:30px">
+        <div style="font-size:48px;margin-bottom:20px">⚙️</div>
+        <div style="font-family:'Playfair Display',serif;font-size:24px;color:var(--blue);margin-bottom:16px">Configuração necessária</div>
+        <div style="font-size:14px;color:var(--text2);line-height:1.8;margin-bottom:20px">
+          Cole suas credenciais do Firebase no início do arquivo HTML<br>
+          onde está indicado <strong style="color:var(--gold)">COLE_SUA_API_KEY_AQUI</strong><br><br>
+          Acesse: <strong style="color:var(--blue)">console.firebase.google.com</strong><br>
+          → Configurações → Seus aplicativos → Web
+        </div>
+        <div style="background:var(--card);border:1px solid var(--border2);border-radius:12px;padding:20px;font-family:'DM Mono',monospace;font-size:12px;color:var(--text);text-align:left;line-height:1.8">
+          const firebaseConfig = {<br>
+          &nbsp;&nbsp;apiKey: "SUA_KEY",<br>
+          &nbsp;&nbsp;authDomain: "SEU_DOMINIO",<br>
+          &nbsp;&nbsp;projectId: "SEU_PROJETO",<br>
+          &nbsp;&nbsp;...<br>
+          };
+        </div>
+      </div>`;
+  }
+}, 5000);
+
+// ================================================================
+// LOGIN
+// ================================================================
+function doLogin() {
+  const v = document.getElementById('login-pwd').value;
+  if (v === PASS) {
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('app').style.display = 'flex';
+    startApp();
+  } else {
+    document.getElementById('login-err').style.display = 'block';
+    document.getElementById('login-pwd').value = '';
+    document.getElementById('login-pwd').focus();
+  }
+}
+document.getElementById('login-pwd').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+
+function doLogout() {
+  if (confirm('Sair do sistema?')) {
+    document.getElementById('app').style.display = 'none';
+    document.getElementById('login-screen').style.display = 'flex';
+    document.getElementById('login-pwd').value = '';
+    document.getElementById('login-err').style.display = 'none';
+  }
+}
+
+// ================================================================
+// APP START — REALTIME LISTENER
+// ================================================================
+function startApp() {
+  updateClock();
+  setInterval(updateClock, 1000);
+
+  setSyncStatus('syncing', 'Sincronizando...');
+
+  // Realtime listener — atualiza automaticamente para todas as usuárias
+  window._onSnapshot(colRef, (snapshot) => {
+    projects = [];
+    snapshot.forEach(docSnap => {
+      projects.push({ _fid: docSnap.id, ...docSnap.data() });
+    });
+
+    // Se banco vazio, importar dados iniciais do Notion
+    if (projects.length === 0) {
+      importInitialData();
+      return;
+    }
+
+    setSyncStatus('synced', `Sincronizado · ${projects.length} projetos`);
+    onProjectsUpdated();
+  }, (err) => {
+    setSyncStatus('error', 'Erro de conexão');
+    console.error(err);
+    // Fallback: usa dados locais
+    projects = (JSON.parse(localStorage.getItem('consult_projects') || 'null')) || buildLocal();
+    onProjectsUpdated();
+  });
+
+  // Timer log listener
+  window._onSnapshot(timerColRef, (snapshot) => {
+    timerLog = [];
+    snapshot.forEach(d => timerLog.push({ _fid: d.id, ...d.data() }));
+    timerLog.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+    renderTimerLog();
+    renderTimerSummary();
+  });
+
+  // Docs listener
+  window._onSnapshot(docsColRef, (snapshot) => {
+    docs = [];
+    snapshot.forEach(d => docs.push({ _fid: d.id, ...d.data() }));
+    renderDocs();
+    populateDocSelect();
+  });
+}
+
+function onProjectsUpdated() {
+  updateStats();
+  applyFilters();
+  populateTimerSelect();
+  populateDocSelect();
+  checkAlerts();
+}
+
+// ================================================================
+// IMPORT INICIAL — carrega os 195 projetos do Notion no Firebase
+// ================================================================
+async function importInitialData() {
+  setSyncStatus('syncing', 'Importando dados iniciais...');
+  showToast('⬆️ Carregando dados do Notion para a nuvem...', 'var(--gold)');
+
+  const batch = window._writeBatch(db);
+  const built = buildLocal();
+
+  // Firebase writeBatch suporta até 500 operações
+  for (let i = 0; i < built.length; i += 499) {
+    const chunk = built.slice(i, i + 499);
+    const b2 = window._writeBatch(db);
+    chunk.forEach(p => {
+      const ref = window._doc('projects', p._id);
+      b2.set(ref, p);
+    });
+    await b2.commit();
+  }
+
+  showToast(`✅ ${built.length} projetos importados para a nuvem!`);
+}
+
+function buildLocal() {
+  return RAW_DATA.map((r, i) => ({
+    _id: (r['ID do projeto'] || ('p-' + i)).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 60) + '_' + i,
+    id: r['ID do projeto'] || '',
+    mes: r['Mês entrada'] || '',
+    cliente: r['Cliente'] || '',
+    imovel: r['Nome Imóvel'] || '',
+    servico: r['Serviço'] || '',
+    resp: r['Responsável I'] || '',
+    status: r['Status'] || 'Não iniciado',
+    parecer: r['Parecer'] || '',
+    prazo: r['Prazo'] || '',
+    obs: r['Observação'] || '',
+    inicio: r['Data inicio projeto'] || '',
+    protocolo: r['Data de protocolo'] || '',
+    conclusao: r['Data conclusão'] || '',
+    diasExec: r['Dias de execução'] || '',
+    prioridade: r['Prioridade'] || '',
+    _created: Date.now(),
+    _modified: Date.now()
+  })).filter(p => p.cliente || p.id);
+}
+
+// ================================================================
+// SYNC STATUS
+// ================================================================
+function setSyncStatus(state, label) {
+  const dot = document.getElementById('sync-dot');
+  const lbl = document.getElementById('sync-label');
+  dot.className = 'sync-dot ' + state;
+  lbl.textContent = label;
+}
+
+// ================================================================
+// CLOCK
+// ================================================================
+function updateClock() {
+  const n = new Date();
+  const c = document.getElementById('clock');
+  const d = document.getElementById('today-date');
+  if (c) c.textContent = n.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  if (d) d.textContent = n.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
+}
+
+// ================================================================
+// STATS
+// ================================================================
+function updateStats() {
+  const cnt = s => projects.filter(p => p.status === s).length;
+  el('s-total').textContent = projects.length;
+  el('s-and').textContent = cnt('Em andamento');
+  el('s-conc').textContent = cnt('Concluído');
+  el('s-prot').textContent = cnt('Protocolado');
+  el('s-notif').textContent = cnt('Notificado');
+  el('s-mon').textContent = cnt('Em monitoramento');
+  el('nb-total').textContent = projects.length;
+  ['Flávia', 'Jamile', 'Michele', 'Natalia'].forEach(r => {
+    const id = 'nb-' + r.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const n = projects.filter(p => p.resp === r).length;
+    if (el(id)) el(id).textContent = n;
+  });
+  const urg = projects.filter(p => p.prazo && getDays(p.prazo) <= 7 && p.status !== 'Concluído').length;
+  el('nb-urg').textContent = urg;
+}
+
+function checkAlerts() {
+  const ov = projects.filter(p => p.prazo && getDays(p.prazo) < 0 && p.status !== 'Concluído').length;
+  const nr = projects.filter(p => p.prazo && getDays(p.prazo) >= 0 && getDays(p.prazo) <= 7 && p.status !== 'Concluído').length;
+  const b = el('alert-banner');
+  if (ov > 0 || nr > 0) {
+    b.style.display = 'flex';
+    el('alert-txt').textContent = `${ov} vencidos, ${nr} urgentes`;
+    el('alert-sub').textContent = '— projetos precisam de atenção';
+  } else b.style.display = 'none';
+}
+
+// ================================================================
+// FILTERS
+// ================================================================
+function applyFilters() {
+  const q = (el('search-inp').value || '').toLowerCase();
+  filtered = projects.filter(p => {
+    const ms = !q || [p.cliente, p.servico, p.id, p.imovel, p.obs].some(v => (v || '').toLowerCase().includes(q));
+    const mst = !filterStatusVal || p.status === filterStatusVal;
+    const mr = !filterRespVal || p.resp === filterRespVal;
+    const mp = !filterPrioVal || p.prioridade === filterPrioVal;
+    return ms && mst && mr && mp;
+  });
+  if (sortKey) filtered.sort((a, b) => {
+    let va = a[sortKey] || '', vb = b[sortKey] || '';
+    if (sortKey === 'prazo') { va = parseBR(va) || 0; vb = parseBR(vb) || 0; }
+    return sortDir * (va < vb ? -1 : va > vb ? 1 : 0);
+  });
+  renderTable();
+  el('tbl-title').textContent = filterRespVal ? `Projetos de ${filterRespVal}` :
+    filterStatusVal ? `Status: ${filterStatusVal}` : `Todos os Projetos (${filtered.length})`;
+}
+
+function filterStatus(s, btn) {
+  document.querySelectorAll('.filter-bar .fb').forEach(b => b.classList.remove('on', 'on-gold', 'on-red'));
+  btn.classList.add('on');
+  filterStatusVal = s; filterPrioVal = '';
+  applyFilters();
+}
+function filterPrio(p, btn) {
+  document.querySelectorAll('.filter-bar .fb').forEach(b => b.classList.remove('on', 'on-gold'));
+  btn.classList.add('on-gold');
+  filterPrioVal = filterPrioVal === p ? '' : p;
+  filterStatusVal = '';
+  applyFilters();
+}
+function filterResp(r, btn) {
+  filterRespVal = filterRespVal === r ? '' : r;
+  document.querySelectorAll('.sidebar .nav-item').forEach(i => i.classList.remove('active'));
+  if (filterRespVal && btn) btn.classList.add('active');
+  else el('view-projetos').previousElementSibling && document.querySelector('[data-view="projetos"]').classList.add('active');
+  showView('projetos', null);
+  applyFilters();
+}
+function clearFilter() {
+  filterStatusVal = ''; filterRespVal = ''; filterPrioVal = '';
+  el('search-inp').value = '';
+  document.querySelectorAll('.filter-bar .fb').forEach(b => b.classList.remove('on', 'on-gold'));
+  document.querySelector('.filter-bar .fb').classList.add('on');
+  applyFilters();
+}
+function sortBy(key) {
+  sortDir = sortKey === key ? -sortDir : 1;
+  sortKey = key;
+  applyFilters();
+}
+
+// ================================================================
+// RENDER TABLE
+// ================================================================
+function renderTable() {
+  const tbody = el('tbl-body');
+  if (!filtered.length) {
+    tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:28px;color:var(--text3)">Nenhum projeto encontrado</td></tr>';
+    return;
+  }
+  tbody.innerHTML = filtered.map(p => {
+    const dl = p.prazo ? getDays(p.prazo) : null;
+    const pc = dl === null ? '' : dl < 0 ? 'style="color:var(--red);font-weight:700"' : dl <= 7 ? 'style="color:var(--orange)"' : '';
+    const pt = p.prazo ? `<span ${pc}>${p.prazo}${dl !== null ? ` (${dl}d)` : ''}</span>` : '—';
+    return `<tr onclick="openDetail('${p._fid || p._id}')">
+      <td class="td-id">${p.id || '—'}</td>
+      <td class="td-cli" title="${esc(p.cliente)}">${esc(p.cliente) || '—'}</td>
+      <td class="td-imovel" title="${esc(p.imovel)}">${esc(p.imovel) || '—'}</td>
+      <td class="td-serv" title="${esc(p.servico)}">${esc(p.servico) || '—'}</td>
+      <td><span class="av ${avc(p.resp)}" title="${p.resp}">${(p.resp || '?')[0]}</span></td>
+      <td>${badge(p.status)}</td>
+      <td style="font-size:12px;white-space:nowrap">${pt}</td>
+      <td class="${priC(p.prioridade)}">${p.prioridade || '—'}</td>
+      <td><button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openEdit('${p._fid || p._id}')">✏️</button></td>
+    </tr>`;
+  }).join('');
+}
+
+// ================================================================
+// KANBAN
+// ================================================================
+const KCOLS = [
+  {k:'Não iniciado',c:'var(--gray)',i:'⏸'},
+  {k:'Em andamento',c:'var(--blue)',i:'🔄'},
+  {k:'Protocolado',c:'var(--gold)',i:'📨'},
+  {k:'Em monitoramento',c:'var(--purple)',i:'👁'},
+  {k:'Notificado',c:'var(--red)',i:'⚠️'},
+  {k:'Aguardando ass. TCA',c:'var(--orange)',i:'✍️'},
+  {k:'Concluído',c:'var(--green)',i:'✅'},
+];
+function renderKanban() {
+  el('kanban-board').innerHTML = KCOLS.map(col => {
+    const items = projects.filter(p => p.status === col.k);
+    return `<div class="kanban-col">
+      <div class="kanban-col-hd">
+        <span class="kanban-col-title" style="color:${col.c}">${col.i} ${col.k}</span>
+        <span class="k-count">${items.length}</span>
+      </div>
+      <div class="kanban-items">${items.map(p => {
+        const dl = p.prazo ? getDays(p.prazo) : null;
+        return `<div class="k-card" onclick="openDetail('${p._fid || p._id}')">
+          <div class="k-card-id">${p.id || '—'}</div>
+          <div class="k-card-cli">${esc(p.cliente)}</div>
+          <div class="k-card-serv">${esc(p.servico)}</div>
+          <div class="k-card-foot">
+            <span class="av ${avc(p.resp)}">${(p.resp || '?')[0]}</span>
+            ${p.prazo ? `<span class="k-prazo${dl !== null && dl < 7 ? ' urgent' : ''}">${p.prazo}</span>` : ''}
+          </div>
+        </div>`;
+      }).join('') || '<div style="font-size:12px;color:var(--text3);text-align:center;padding:10px">Vazio</div>'}</div>
+    </div>`;
+  }).join('');
+}
+
+// ================================================================
+// DASHBOARD
+// ================================================================
+const SC = {'Em andamento':'var(--blue)','Concluído':'var(--green)','Não iniciado':'var(--gray)','Protocolado':'var(--gold)','Em monitoramento':'var(--purple)','Notificado':'var(--red)','Aguardando ass. TCA':'var(--orange)'};
+const RC = {'Flávia':'#1EC1F6','Jamile':'#C9A84C','Michele':'#a78bfa','Natalia':'#22c55e','Gabriel':'#f97316'};
+
+function renderDashboard() {
+  const sc = {}, rc = {}, tc = {};
+  projects.forEach(p => {
+    sc[p.status] = (sc[p.status] || 0) + 1;
+    if (p.resp) rc[p.resp] = (rc[p.resp] || 0) + 1;
+    if (p.servico) { const k = p.servico.slice(0, 40); tc[k] = (tc[k] || 0) + 1; }
+  });
+  el('d-status').innerHTML = Object.entries(sc).sort((a,b)=>b[1]-a[1]).map(([s,n])=>`
+    <div class="legend-item"><div class="leg-dot" style="background:${SC[s]||'#888'}"></div><span>${s}</span><span class="leg-num">${n}</span><span class="leg-pct">${Math.round(n/projects.length*100)}%</span></div>`).join('');
+  el('d-resp').innerHTML = Object.entries(rc).sort((a,b)=>b[1]-a[1]).map(([r,n])=>`
+    <div class="legend-item"><div class="leg-dot" style="background:${RC[r]||'#888'}"></div><span>${r}</span><span class="leg-num">${n}</span></div>`).join('');
+  el('d-types').innerHTML = Object.entries(tc).sort((a,b)=>b[1]-a[1]).slice(0,10).map(([t,n])=>`
+    <div class="type-row"><span>${t}</span><strong>${n}</strong></div>`).join('');
+  const mx = Math.max(...Object.values(rc), 1);
+  el('d-bars').innerHTML = Object.entries(rc).sort((a,b)=>b[1]-a[1]).map(([r,n])=>`
+    <div class="resp-bar-row">
+      <span class="resp-bar-name">${r}</span>
+      <div class="resp-bar-track"><div class="resp-bar-fill" style="width:${n/mx*100}%;background:${RC[r]||'#888'}"></div></div>
+      <span class="resp-bar-num">${n}</span>
+    </div>`).join('');
+}
+
+// ================================================================
+// PRAZOS
+// ================================================================
+function filterPrazos(days, btn) {
+  prazoMax = days;
+  document.querySelectorAll('#view-prazos .fb').forEach(b => b.classList.remove('on'));
+  if (btn) btn.classList.add('on');
+  renderPrazos();
+}
+function renderPrazos() {
+  const list = projects
+    .filter(p => p.prazo && p.status !== 'Concluído')
+    .map(p => ({ ...p, dl: getDays(p.prazo) }))
+    .filter(p => prazoMax === -1 ? p.dl < 0 : p.dl <= prazoMax)
+    .sort((a, b) => a.dl - b.dl);
+  const wrap = el('prazos-list');
+  if (!list.length) { wrap.innerHTML = '<div style="text-align:center;padding:30px;color:var(--text3)">Nenhum prazo neste período</div>'; return; }
+  wrap.innerHTML = list.map(p => {
+    const cls = p.dl < 0 ? 'urgent' : p.dl <= 7 ? 'warning' : 'ok';
+    const dc = p.dl < 0 ? 'red' : p.dl <= 7 ? 'orange' : 'green';
+    const dt = p.dl < 0 ? `${p.dl}d (VENCIDO)` : p.dl === 0 ? 'Hoje' : p.dl === 1 ? 'Amanhã' : `${p.dl} dias`;
+    return `<div class="prazo-row ${cls}" onclick="openDetail('${p._fid || p._id}')">
+      <span class="p-row-id">${p.id || '—'}</span>
+      <div class="p-row-info"><div class="p-row-cli">${esc(p.cliente)}</div><div class="p-row-serv">${esc(p.servico)}</div></div>
+      <span class="av ${avc(p.resp)}">${(p.resp || '?')[0]}</span>
+      ${badge(p.status)}
+      <div style="text-align:right"><div class="p-days ${dc}">${dt}</div><div style="font-size:11px;color:var(--text3)">${p.prazo}</div></div>
+    </div>`;
+  }).join('');
+}
+
+// ================================================================
+// TIMER
+// ================================================================
+function populateTimerSelect() {
+  const opts = projects.map(p => `<option value="${p._fid || p._id}">[${p.id || '—'}] ${esc(p.cliente)} — ${esc(p.servico).slice(0,40)}</option>`).join('');
+  el('timer-sel').innerHTML = '<option value="">— Selecionar projeto —</option>' + opts;
+}
+function updateTimerProj() {
+  const id = el('timer-sel').value;
+  const p = projects.find(x => (x._fid || x._id) === id);
+  timerProjId = id;
+  el('timer-proj-lbl').textContent = p ? `[${p.id || '—'}] ${p.cliente} — ${p.servico.slice(0, 50)}` : 'Nenhum projeto selecionado';
+}
+function timerStart() {
+  if (!timerProjId) { showToast('Selecione um projeto', 'var(--orange)'); return; }
+  if (timerRunning) return;
+  timerRunning = true; timerStart_ = new Date();
+  el('timer-display').classList.add('timer-running');
+  el('timer-status').textContent = '▶ Em execução';
+  timerInt = setInterval(() => { timerSecs++; el('timer-clock').textContent = fmt(timerSecs); }, 1000);
+}
+function timerPause() {
+  if (!timerRunning) return;
+  timerRunning = false; clearInterval(timerInt);
+  el('timer-display').classList.remove('timer-running');
+  el('timer-status').textContent = '⏸ Pausado';
+}
+async function timerStop() {
+  if (timerSecs === 0) { showToast('Nenhum tempo registrado', 'var(--orange)'); return; }
+  const p = projects.find(x => (x._fid || x._id) === timerProjId);
+  const stage = el('timer-stage').value || '(sem etapa)';
+  const entry = {
+    projId: timerProjId,
+    projLabel: p ? `[${p.id}] ${p.cliente}` : '?',
+    stage, seconds: timerSecs,
+    start: timerStart_ ? timerStart_.toLocaleString('pt-BR') : '',
+    end: new Date().toLocaleString('pt-BR'),
+    ts: Date.now()
+  };
+  // Save to Firebase
+  try { await window._addDoc(timerColRef, entry); }
+  catch(e) { console.error(e); }
+  timerRunning = false; clearInterval(timerInt);
+  const saved = timerSecs;
+  timerSecs = 0; timerStart_ = null;
+  el('timer-clock').textContent = '00:00:00';
+  el('timer-display').classList.remove('timer-running');
+  el('timer-status').textContent = 'Parado';
+  el('timer-stage').value = '';
+  showToast(`✓ ${fmt(saved)} registrado — ${stage}`);
+}
+function fmt(s) { const h=Math.floor(s/3600),m=Math.floor((s%3600)/60),sec=s%60; return `${pad(h)}:${pad(m)}:${pad(sec)}`; }
+function pad(n) { return String(n).padStart(2, '0'); }
+function renderTimerLog() {
+  const e = el('timer-log');
+  if (!timerLog.length) { e.innerHTML = '<div style="font-size:12px;color:var(--text3);text-align:center;padding:16px">Nenhum registro ainda</div>'; return; }
+  e.innerHTML = timerLog.map(t => `
+    <div class="tl-item">
+      <div class="tl-proj"><span>${t.projLabel}</span><span class="tl-dur">${fmt(t.seconds)}</span></div>
+      <div class="tl-stage">${t.stage}</div>
+      <div class="tl-meta"><span>${t.start}</span><span>${t.end}</span></div>
+    </div>`).join('');
+}
+function renderTimerSummary() {
+  const e = el('timer-summary');
+  if (!e) return;
+  if (!timerLog.length) { e.innerHTML = '<div style="font-size:12px;color:var(--text3)">Nenhum registro.</div>'; return; }
+  const byP = {};
+  timerLog.forEach(t => { byP[t.projId] = byP[t.projId] || { lbl: t.projLabel, secs: 0 }; byP[t.projId].secs += t.seconds; });
+  e.innerHTML = Object.values(byP).sort((a,b)=>b.secs-a.secs).map(x => `
+    <div style="display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.04)">
+      <span style="flex:1;font-size:12.5px">${x.lbl}</span>
+      <span style="font-family:'DM Mono',monospace;color:var(--gold);font-weight:700">${fmt(x.secs)}</span>
+    </div>`).join('');
+}
+async function clearTimerLog() {
+  if (!confirm('Limpar todo o histórico de tempo?')) return;
+  const snap = await window._getDocs(timerColRef);
+  const b = window._writeBatch(db);
+  snap.forEach(d => b.delete(d.ref));
+  await b.commit();
+  showToast('Histórico limpo');
+}
+function startTimerFor() {
+  const p = projects.find(x => (x._fid || x._id) === detailId);
+  if (p) { closeOv('ov-detail'); showView('timer', null); el('timer-sel').value = p._fid || p._id; updateTimerProj(); }
+}
+
+// ================================================================
+// DOCS
+// ================================================================
+let pendingFile = null;
+function populateDocSelect() {
+  const opts = projects.map(p => `<option value="${p._fid||p._id}">[${p.id||'—'}] ${esc(p.cliente)}</option>`).join('');
+  ['doc-proj-sel','doc-filter'].forEach(id => { if(el(id)) el(id).innerHTML = (id==='doc-filter'?'<option value="">— Todos —</option>':'<option value="">— Selecionar —</option>')+opts; });
+}
+function openDocModal() { el('doc-desc').value=''; el('doc-file-name').textContent=''; pendingFile=null; el('ov-doc').classList.add('open'); }
+function handleDocFile(e) { const f=e.target.files[0]; if(!f) return; pendingFile={name:f.name,size:f.size}; el('doc-file-name').textContent=`📄 ${f.name} (${Math.round(f.size/1024)} KB)`; }
+async function saveDoc() {
+  const projId=el('doc-proj-sel').value, desc=el('doc-desc').value;
+  if(!projId||!pendingFile){showToast('Selecione projeto e arquivo','var(--orange)');return;}
+  const p=projects.find(x=>(x._fid||x._id)===projId);
+  await window._addDoc(docsColRef,{projId,projLabel:p?`[${p.id}] ${p.cliente}`:'',desc:desc||pendingFile.name,name:pendingFile.name,size:pendingFile.size,date:new Date().toLocaleDateString('pt-BR'),ts:Date.now()});
+  closeOv('ov-doc'); showToast('📎 Documento vinculado');
+}
+function renderDocs() {
+  const filter=el('doc-filter')?el('doc-filter').value:'';
+  const list=filter?docs.filter(d=>d.projId===filter):docs;
+  const wrap=el('doc-list');
+  if(!wrap) return;
+  if(!list.length){wrap.innerHTML='<div style="text-align:center;padding:20px;color:var(--text3)">Nenhum documento vinculado.</div>';return;}
+  wrap.innerHTML=list.map(d=>`
+    <div class="doc-item">
+      <span style="font-size:18px">📄</span>
+      <div style="flex:1"><div style="font-weight:600;color:var(--white)">${d.desc}</div><div style="font-size:11px;color:var(--text3)">${d.projLabel} · ${d.date}</div></div>
+      <span style="font-size:11px;color:var(--text3)">${Math.round(d.size/1024)} KB</span>
+      <span class="doc-del" onclick="deleteDoc('${d._fid}')">🗑</span>
+    </div>`).join('');
+}
+async function deleteDoc(fid) { await window._deleteDoc(window._doc('documents', fid)); showToast('Documento removido'); }
+
+// ================================================================
+// DETAIL MODAL
+// ================================================================
+function openDetail(fid) {
+  const p = projects.find(x => (x._fid || x._id) === fid);
+  if (!p) return;
+  detailId = fid;
+  el('det-title').textContent = p.cliente || 'Sem cliente';
+  el('det-id').textContent = p.id || '—';
+  const dl = p.prazo ? getDays(p.prazo) : null;
+  const pt = p.prazo ? (dl < 0 ? `${p.prazo} <span style="color:var(--red)">(${dl}d — VENCIDO)</span>` : dl <= 7 ? `${p.prazo} <span style="color:var(--orange)">(${dl}d — URGENTE)</span>` : `${p.prazo} (${dl}d)`) : '—';
+  el('det-body').innerHTML = `
+    <div class="det-section"><div class="det-sec-title">Identificação</div>
+      <div class="det-grid">
+        <div class="det-item"><label>Cliente</label><span>${esc(p.cliente)||'—'}</span></div>
+        <div class="det-item"><label>Imóvel</label><span>${esc(p.imovel)||'—'}</span></div>
+        <div class="det-item"><label>Mês Entrada</label><span>${p.mes||'—'}</span></div>
+        <div class="det-item"><label>Responsável</label><span><span class="av ${avc(p.resp)}">${(p.resp||'?')[0]}</span> ${p.resp||'—'}</span></div>
+      </div>
+    </div>
+    <div class="det-section"><div class="det-sec-title">Serviço e Status</div>
+      <div class="det-item" style="margin-bottom:8px"><label>Serviço</label><span>${esc(p.servico)||'—'}</span></div>
+      <div class="det-grid">
+        <div class="det-item"><label>Status</label><span>${badge(p.status)}</span></div>
+        <div class="det-item"><label>Prioridade</label><span class="${priC(p.prioridade)}">${p.prioridade||'—'}</span></div>
+        <div class="det-item"><label>Parecer</label><span>${p.parecer||'—'}</span></div>
+        <div class="det-item"><label>Prazo</label><span>${pt}</span></div>
+      </div>
+    </div>
+    <div class="det-section"><div class="det-sec-title">Datas</div>
+      <div class="det-grid">
+        <div class="det-item"><label>Início</label><span>${p.inicio||'—'}</span></div>
+        <div class="det-item"><label>Protocolo</label><span>${p.protocolo||'—'}</span></div>
+        <div class="det-item"><label>Conclusão</label><span>${p.conclusao||'—'}</span></div>
+        <div class="det-item"><label>Dias execução</label><span>${p.diasExec||'—'}</span></div>
+      </div>
+    </div>
+    ${p.obs ? `<div class="det-section"><div class="det-sec-title">Observações</div><div class="det-obs">${esc(p.obs).replace(/\n/g,'<br>')}</div></div>` : ''}`;
+  el('ov-detail').classList.add('open');
+}
+function editFromDetail() { closeOv('ov-detail'); openEdit(detailId); }
+async function deleteFromDetail() {
+  if (!confirm('Excluir este projeto permanentemente da nuvem?')) return;
+  const p = projects.find(x => (x._fid || x._id) === detailId);
+  if (p && p._fid) {
+    setSyncStatus('syncing', 'Salvando...');
+    await window._deleteDoc(window._doc('projects', p._fid));
+  }
+  closeOv('ov-detail');
+  showToast('🗑 Projeto excluído');
+}
+
+// ================================================================
+// ADD / EDIT
+// ================================================================
+function openAddModal() {
+  editingId = null;
+  el('add-title').innerHTML = '+ Novo <span>Projeto</span>';
+  ['id','mes','cliente','imovel','servico','prazo','inicio','protocolo','conclusao','parecer','obs'].forEach(f => el('f-'+f).value = '');
+  el('f-resp').value = ''; el('f-status').value = 'Não iniciado'; el('f-prioridade').value = '';
+  el('ov-add').classList.add('open');
+}
+function openEdit(fid) {
+  const p = projects.find(x => (x._fid || x._id) === fid);
+  if (!p) return;
+  editingId = fid;
+  el('add-title').innerHTML = '✏️ Editar <span>Projeto</span>';
+  el('f-id').value = p.id||'';
+el('f-mes').value=p.mes||'';
+el('f-cliente').value=p.cliente||'';
+el('f-imovel').value=p.imovel||'';
+el('f-servico').value=p.servico||'';
+el('f-resp').value=p.resp||'';
+el('f-status').value=p.status||'Não iniciado';
+el('f-prazo').value=p.prazo||'';
+el('f-prioridade').value=p.prioridade||'';
+el('f-inicio').value=p.inicio||'';
+el('f-protocolo').value=p.protocolo||'';
+el('f-conclusao').value=p.conclusao||'';
+el('f-parecer').value=p.parecer||'';
+el('f-obs').value=p.obs||'';
+  el('ov-add').classList.add('open');
+}
+async function saveProject() {
+  const cliente = el('f-cliente').value.trim();
+  if (!cliente) { showToast('Cliente é obrigatório', 'var(--orange)'); return; }
+  el('save-btn').disabled = true; el('save-btn').textContent = 'Salvando...';
+  setSyncStatus('syncing', 'Salvando...');
+  const data = {
+    id:el('f-id').value.trim(),mes:el('f-mes').value.trim(),cliente,
+    imovel:el('f-imovel').value.trim(),servico:el('f-servico').value.trim(),
+    resp:el('f-resp').value,status:el('f-status').value,
+    prazo:el('f-prazo').value.trim(),prioridade:el('f-prioridade').value,
+    inicio:el('f-inicio').value.trim(),protocolo:el('f-protocolo').value.trim(),
+    conclusao:el('f-conclusao').value.trim(),parecer:el('f-parecer').value.trim(),
+    obs:el('f-obs').value.trim(),_modified:Date.now()
+  };
+  try {
+    if (editingId) {
+      const p = projects.find(x => (x._fid || x._id) === editingId);
+      if (p && p._fid) await window._setDoc(window._doc('projects', p._fid), data, { merge: true });
+      showToast('✓ Projeto atualizado na nuvem');
+    } else {
+      data._created = Date.now();
+      data._id = 'p-' + Date.now();
+      await window._addDoc(colRef, data);
+      showToast('✓ Projeto criado na nuvem');
+    }
+    closeOv('ov-add');
+  } catch(e) { showToast('Erro ao salvar: ' + e.message, 'var(--red)'); }
+  el('save-btn').disabled = false; el('save-btn').textContent = '💾 Salvar na Nuvem';
+}
+
+// ================================================================
+// EXPORT / IMPORT CSV
+// ================================================================
+function exportCSV() {
+  const h = ['ID','Mês','Cliente','Imóvel','Serviço','Responsável','Status','Parecer','Prazo','Prioridade','Início','Protocolo','Conclusão','Dias Exec','Observação'];
+  const rows = projects.map(p => [p.id,p.mes,p.cliente,p.imovel,p.servico,p.resp,p.status,p.parecer,p.prazo,p.prioridade,p.inicio,p.protocolo,p.conclusao,p.diasExec,p.obs].map(v=>`"${(v||''). replace(/"/g,'\"\')}"`));
+  const csv = [h,...rows].map(r=>r.join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = 'data:text/csv;charset=utf-8,'+encodeURIComponent('\uFEFF'+csv);
+  a.download = `ConsultSA_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click(); showToast('📤 CSV exportado');
+}
+function triggerImport() { el('csv-inp').click(); }
+async function handleCSVImport(e) {
+  const f = e.target.files[0]; if (!f) return;
+  const txt = await f.text();
+  const lines = txt.split('\n');
+  const headers = lines[0].split(',').map(h=>h.trim().replace(/^"|"$/g,''));
+  let added = 0;
+  const b = window._writeBatch(db);
+  for (let i=1;i<lines.length;i++) {
+    if (!lines[i].trim()) continue;
+    const vals = lines[i].match(/(".*?"|[^,]+)/g)||[];
+    const clean = v=>(v||'').replace(/^"|"$/g,'').replace(/""/g,'"').trim();
+    const row = {}; headers.forEach((h,j)=>{row[h]=clean(vals[j]);});
+    if (row['Cliente']||row['ID']) {
+      const ref = window._doc('projects', 'imp-'+Date.now()+'-'+i);
+      b.set(ref,{_id:'imp-'+i,id:row['ID']||'',...Object.fromEntries(headers.map((h,j)=>[h.toLowerCase().replace(/ /g,'_'),clean(vals[j])]))});
+      added++;
+    }
+  }
+  await b.commit(); showToast(`📥 ${added} projetos importados`);
+  e.target.value='';
+}
+
+// ================================================================
+// HELPERS
+// ================================================================
+function el(id) { return document.getElementById(id); }
+function esc(s) { return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function getDays(d) {
+  if (!d) return null;
+  const p=d.split('/'); if(p.length<3) return null;
+  const dt=new Date(p[2],p[1]-1,p[0]); const now=new Date(); now.setHours(0,0,0,0);
+  return Math.round((dt-now)/(864e5));
+}
+function parseBR(s) { if(!s)return 0; const p=s.split('/'); return p.length<3?0:new Date(p[2],p[1]-1,p[0]).getTime(); }
+function badge(s) {
+  const m={'Em andamento':'b-andamento','Concluído':'b-concluido','Não iniciado':'b-naoiniciado','Protocolado':'b-protocolado','Em monitoramento':'b-monitoramento','Notificado':'b-notificado','Aguardando ass. TCA':'b-aguardando'};
+  const c=m[s]||'b-naoiniciado'; const l={'Em monitoramento':'Monitoramento','Aguardando ass. TCA':'Aguard. TCA'}[s]||s;
+  return `<span class="badge ${c}"><span class="b-dot"></span>${l}</span>`;
+}
+function avc(r) { return r==='Flávia'?'av-F':r==='Jamile'?'av-J':r==='Michele'?'av-M':r==='Natalia'?'av-N':r==='Gabriel'?'av-G':'av-X'; }
+function priC(p) { return p==='Alta'?'pri-alta':p==='Média'?'pri-media':p==='Baixa'?'pri-baixa':''; }
+
+// ================================================================
+// VIEW NAVIGATION
+// ================================================================
+function showView(view, navEl) {
+  document.querySelectorAll('.view-panel').forEach(v=>v.classList.remove('active'));
+  el('view-'+view).classList.add('active');
+  if (navEl) { document.querySelectorAll('.nav-item').forEach(i=>i.classList.remove('active')); navEl.classList.add('active'); }
+  const labels={projetos:'Projetos',kanban:'Kanban',dashboard:'Dashboard',prazos:'Prazos',timer:'Cronômetros',docs:'Documentos'};
+  el('topbar-view').textContent = labels[view]||view;
+  if(view==='kanban') renderKanban();
+  if(view==='dashboard') renderDashboard();
+  if(view==='prazos') renderPrazos();
+}
+
+// ================================================================
+// MODAL UTILS
+// ================================================================
+function closeOv(id) { el(id).classList.remove('open'); }
+document.querySelectorAll('.overlay').forEach(o=>o.addEventListener('click',e=>{if(e.target===o)o.classList.remove('open');}));
+
+function showToast(msg, color='var(--green)') {
+  const t=el('toast'); t.textContent=msg; t.style.borderColor=color; t.style.color=color;
+  t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),3500);
+}
+
+// Focus on load
+window.addEventListener('DOMContentLoaded', ()=>{
+  document.getElementById('login-pwd').focus();
+});
+</script>
+</body>
+</html>
